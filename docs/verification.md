@@ -1,7 +1,7 @@
 # Weryfikacja CatBoost — 2026-11-22
 
 Windows, CPython 3.12.3, CatBoost 1.2.10, MongoDB standalone 8.2.6.
-Pełny pytest po zmianach: **58 passed, 0 failed, 0 errors, 0 skipped**, 100,30 s.
+Pełny pytest po zmianach: **60 passed, 0 failed, 0 errors, 0 skipped**, 108,35 s.
 Raport: artifacts/catboost-full-junit.xml; log: artifacts/catboost-full-tests.log.
 Ruff i pip check przeszły bez błędów. Mapa scenariuszy: acceptance.md.
 
@@ -20,3 +20,8 @@ target; ostatnie dni są liczone względem rzeczywistego cutoff.
 
 Zapis paczkami danych pochodnych ma osobny test przerwania po częściowej publikacji
 cech i ponowienia bez duplikacji. Zbiór nie jest publikowany przed kompletem zapisów.
+
+Podczas rzeczywistego backfillu API przerwało transfer (`ChunkedEncodingError`).
+Dodano ograniczone ponawianie identycznego żądania. Dwa nowe testy potwierdzają
+odzyskanie pełnej strony oraz błąd po wyczerpaniu prób — nigdy fałszywy pusty dzień.
+Przebieg wznowiono z checkpointu po 113 kompletnych dniach, bez czyszczenia danych.

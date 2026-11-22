@@ -1,9 +1,15 @@
 # NYC311 — prognoza dziennej liczby zgłoszeń
 
-Jeden wspólny **CatBoostRegressor z funkcją Poisson** dla wszystkich dzielnic
-oraz kategorii. Dwa proste baseline'y: ostatni dostępny taki sam dzień tygodnia
-oraz średnia z czterech takich dni. Brak modeli dopasowywanych osobno do każdej
-serii i brak korektora reszt. Zwycięzca wynika z walidacji chronologicznej.
+Pipeline porównuje jeden wspólny **CatBoostRegressor z funkcją Poisson** dla
+wszystkich dzielnic oraz kategorii z dwoma prostymi baseline'ami: ostatnim
+dostępnym takim samym dniem tygodnia oraz średnią z czterech takich dni.
+Brak modeli regresyjnych dopasowywanych osobno do każdej serii i brak korektora
+reszt. Zwycięzca wynika z walidacji chronologicznej.
+
+Rzeczywisty przebieg 22.11.2026 ukończony: **2 021 898 zgłoszeń z 184 dni**
+(21.05–20.11). Wygrał `weekday_mean4`: MAE 38,72 wobec 44,67 dla CatBoost.
+Holdout: MAE 41,70, WAPE 13,23%. Prognoza na 23.11: **12 654 zgłoszenia**, 36
+całkowitych wyników w MongoDB. Szczegóły i ograniczenia: [raport](docs/real_run.md).
 
 Zmienna docelowa: liczba różnych `unique_key` według lokalnego `created_date`,
 na dzień × borough × grupa complaint_type. Domyślnie 36 grup: pięć dzielnic i
@@ -24,12 +30,14 @@ polem technicznym; interfejs i CSV pokazują całkowite prognozy. Sumy dzielnic
 oraz miasta są sumami tych samych całkowitych wierszy. MAE użyte do selekcji
 liczymy na zaokrąglonych wynikach; metryki średnich zapisujemy osobno.
 
-Domyślnie: 90 dni minimalnego treningu, walidacja 3×14 dni, późniejszy holdout
+Domyślnie: 90 dni minimalnej historii przed walidacją, walidacja 3×14 dni, późniejszy holdout
 28 dni, refit co siedem dni, minimalna przewaga CatBoost nad baseline'em 2% MAE.
 Parametry są ustalone przed walidacją: 400 drzew, głębokość 6, learning_rate 0,05,
 l2_leaf_reg 10, CPU_THREADS=2, seed=42. Holdout nie wybiera modelu. Porównujemy
 na nim wybranego kandydata i najlepszy baseline wyłącznie informacyjnie.
 Bez poprawnej walidacji CatBoost pozostaje kandydatem, nie obowiązkowym zwycięzcą.
+Pierwsze dni historii budują okna cech; do uczenia CatBoost trafiają dopiero
+wiersze z co najmniej 28 dostępnymi dniami wcześniejszych zliczeń.
 
 ## Windows — przygotowanie i uruchomienie
 
