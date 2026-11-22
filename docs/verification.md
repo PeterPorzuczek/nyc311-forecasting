@@ -1,40 +1,19 @@
-# Weryfikacja lokalna — 2026-11-22
+# Weryfikacja CatBoost — 2026-11-22
 
-Środowisko: Windows, CPython 3.12.3 w venv, MongoDB standalone 8.2.6
-na localhost:27017. Baza aplikacji: nyc311_forecasting.
+Windows, CPython 3.12.3, CatBoost 1.2.10, MongoDB standalone 8.2.6.
+Pełny pytest po zmianach: **57 passed, 0 failed, 0 errors, 0 skipped**, 105,03 s.
+Raport: artifacts/catboost-full-junit.xml; log: artifacts/catboost-full-tests.log.
+Ruff i pip check przeszły bez błędów. Mapa scenariuszy: acceptance.md.
 
-## Testy wykonane po zmianach
+Testy obejmują rzeczywisty Mongo, restart osobnego mongod, pełny fixture HTTP
+→ CLI → trzy kandydatury → całkowite prognozy i wznowienie bez duplikatów.
+Sprawdzają także Poissona, kategorie, serializację, zero/brak danych, przyczynowość
+cech oraz metryki publikowanych wartości. Fixture używa tylko własnych losowych
+baz nyc311_test_*. Nie zatrzymuje usługi MongoDB użytkownika.
 
-- Pełny pytest: **56 passed, 0 failed, 0 errors, 0 skipped**, 145,49 s.
-- Ruff: bez błędów. `python -m pip check`: brak konfliktów zależności.
-- Testy integracyjne wykonywały rzeczywiste operacje na lokalnym MongoDB.
-- Zapis paczkami: idempotencja, A→B→A, usuwanie pól, kwarantanna,
-  przerwanie na granicach prepared/authorized/history/current/applied,
-  odzyskanie częściowo zapisanej paczki i ochrona nowszej sekwencji.
-- Pipeline: fixture HTTP → CLI → snapshot/dataset → sześciu kandydatów
-  → przyszła prognoza → zapis i wznowienie bez duplikacji.
-- Modele: prognoza poziomu przy d=1, Poisson, temporalne OOF, selekcja,
-  fallback, zapis/odczyt modelu, reuse oraz weryfikacja hasha.
-- Osobna natywna instancja mongod: dane przetrwały restart; testy nie
-  zatrzymywały aplikacyjnej usługi MongoDB.
-- Odtworzenie testowego workspace/venv zachowało trwałe modele i manifesty.
+Wyniki danych rzeczywistych są osobno w real_run.md. Nie wykonano wdrożenia
+na Jenkinsie ani Linux. Walidacja nie odtwarza historycznych snapshotów wiedzy.
 
-Raport: `artifacts/full-junit.xml`; log: `artifacts/full-tests.log`.
-Testy korzystały z własnych baz `nyc311_test_*` z losowym sufiksem,
-nie z bazy aplikacji. Sprzątanie usuwało wyłącznie bazy danego testu.
-
-## Dane rzeczywiste
-
-Przebieg `nyc311-real-20261122` pobiera publiczne NYC311 przez Socrata.
-Liczności, wynik prognozy, porównanie modeli, holdout oraz napotkane błędy
-są opisane osobno w [raporcie danych rzeczywistych](real_run.md).
-Polecenia odtworzenia i wznowienia: [local_run.md](local_run.md).
-
-## Niewykonane i ograniczenia
-
-Nie uruchamiano pipeline na rzeczywistym Jenkinsie ani Linux. Nie wykonano
-wieloletniego importu całego NYC311. Walidacja używa historii pobranej obecnie
-(retrospective_reconstructed), nie historycznych snapshotów wiedzy.
-Przedziały predykcji nie są skalibrowane. Domyślna konfiguracja wymaga dłuższej
-historii i dwóch odczytów; konfiguracja lokalnego pierwszego przebiegu jawnie
-przyjmuje jeden pełny odczyt dni starszych o co najmniej dwa dni.
+Dodatkowy test stałych poziomów 100 i 3000 sprawdza zgodność skali oraz odporność
+cech na dodatkowy dzień opóźnienia danych. Usunięto krótkie opóźnienia względem
+target; ostatnie dni są liczone względem rzeczywistego cutoff.

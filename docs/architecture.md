@@ -1,162 +1,113 @@
-# Dane, czas, idempotencja i odzyskiwanie
+# Architektura NYC311
 
-## Kontrakt czasu
+## Dane, czas i kompletność
 
-`created_date` to lokalny floating timestamp America/New_York. Agregujemy po dacie,
-więc oba wystąpienia godziny przy zmianie DST należą do tego samego dnia. Nie
-deduplikujemy dat, godzin ani adresów. UTC jest używane dla czasów technicznych.
-`unique_key` jest tekstem i kluczem sprawy; ZIP źródła jest zachowany jako tekst
-tak, jak zwraca go Socrata. Target liczy sprawy, nie incydenty i nie zamknięcia.
+Źródłem jest NYC311 od 2020. Tożsamość sprawy: tekstowy unique_key. Nie usuwamy
+różnych zgłoszeń pod wspólnym adresem. Liczymy napływ według lokalnego created_date
+w America/New_York. Zmiana statusu lub closed_date nie zmienia liczby zgłoszeń.
+Korekta daty, dzielnicy albo kategorii zmienia kolejny snapshot/agregat.
 
-Inicjalizacja zapisuje `run_id`, `attempt_id`, `forecast_origin_date` oraz
-`target_date=origin+1`. Dla D=2026-11-22 i C=2026-11-20 wynikiem jest
-2026-11-23: business_horizon=1, effective_horizon=3, staleness=2.
-Ingestion kończy wszystkie wymagane odczyty, następnie przy tej samej blokadzie
-kopiuje wersje wejścia i pokrycie. Dopiero po kopii zapisuje `as_of_at` i wskazanie
-ukończonego snapshotu w kontekście. Retry używa tych samych dat. Spóźniona
-publikacja lub cutoff po początku target_date daje kod 5. Tryb `--purpose backtest`
-musi być jawny; nie istnieje niejawny nowcast ani automatyczne przełączenie trybu.
-Końcowy zapis completed ma dodatkowy atomowy warunek `$$NOW < publication_deadline`
-po stronie Mongo, zamykający wyścig między kontrolą czasu w Pythonie a publikacją.
+Logiczny run zamraża origin i target=origin+1. Snapshot zamraża rzeczywisty as_of
+po wszystkich odczytach wejścia. Historyczne dane pobrane teraz nie otrzymują
+fikcyjnej dawnej daty obserwacji. Walidacja retrospective_reconstructed przyjmuje
+jawny lag publikacji; nie odtwarza dokładnie historycznej wiedzy dostawcy.
 
-Snapshot zawiera klucze, revision, hash, pochodne i czasy obserwacji. Pełną wersję
-źródła odtwarza się z `raw_history(unique_key, revision)`. Późniejsze zmiany
-raw_current nie wpływają na dataset. Nieukończone generacje kopii nie mają
-opublikowanego wskaźnika i nigdy nie są czytane przez model. Zachowujemy je do
-jawnego administracyjnego audytu; rutynowy job niczego nie usuwa.
+API jest pobierane w pełnych, półotwartych lokalnych dniach. Keyset to
+(created_date, unique_key), a dla zmian (:updated_at, unique_key). Nie ma pomijania
+rekordów na końcu dnia ani uznawania limitu strony za kompletność. Powtórzony kursor,
+niezgodny filtr, obiekt błędu i niewłaściwy typ klucza kończą etap błędem.
+429/5xx/transport mają ograniczone retry z backoff i obsługą Retry-After.
 
-Walidacja modeli jest opisana jako **retrospective_reconstructed**: bieżący
-snapshot historycznych spraw z założonym opóźnieniem. Nie twierdzimy, że dane
-pobrane dziś były znane dawniej. System zachowuje zaobserwowane snapshoty, ale
-pierwsza wersja nie implementuje dowolnego historycznego `--as-of` ani walidatora
-point-in-time wybierającego osobny snapshot dla każdego dawnego originu.
+Pełny odczyt certyfikuje kompletność lokalnego pobrania. Domyślna dojrzałość:
+wiek co najmniej dwa dni, dwa pełne odczyty oddalone 12 godzinami. Pierwszy lokalny
+profil sześciu miesięcy jawnie dopuszcza jeden pełny odczyt dnia starszego o dwa dni.
+To nie gwarantuje ostateczności źródła. Dojrzały pusty dzień daje zero;
+niekompletny lub niepobrany pozostaje brakiem. Dziura wewnątrz historii blokuje
+transformację. Dopuszczone opóźnienie danych maksymalnie siedem dni.
 
-## Import i dojrzałość
+Daily obejmuje nowe dni, overlap, strumień zmian, najdawniej uzgadniane starsze
+dni oraz ograniczoną porcję otwartych spraw. Brak rekordu w odpowiedzi nie oznacza
+jego usunięcia. Budżet stron daje partial i wymaga resume tego samego runu.
 
-SoQL używa requests params i półotwartych przedziałów
-`created_date >= 'D T00:00:00' AND created_date < 'D+1 T00:00:00'` — w kodzie
-rzeczywiste ISO bez spacji przed T. Górna granica jest zamrożona dla runu.
-Keyset ma parę `(created_date, unique_key)` albo `(:updated_at, unique_key)`;
-drugi czas jest fixed UTC. Klucz porównujemy leksykograficznie, nie numerycznie.
-Brak postępu, niesortowanie, obiekt błędu i niedotrzymanie filtra są awarią.
-429/5xx/transport mają ograniczone retry, jitter i Retry-After; zbyt długie
-Retry-After kończy próbę, umożliwiając późniejsze resume bez omijania limitu.
+## Mongo standalone: journal i blokada
 
-Aktualizacje są próbkowane przy inicjalizacji planu. Auto przechodzi na fallback
-tylko przy potwierdzonym braku pola/struktury; timeout nie udaje braku wsparcia.
-Pełne zastąpienie datasetu może zmienić wszystkie techniczne czasy. Hash pomija
-pola `:*`, więc identyczna treść nie powoduje nowej wersji biznesowej.
-Jeden run zachowuje stałe okno zmian, osobny cursor i watermark. Przy wyczerpaniu
-budżetu zwraca partial/kod 4 i wymaga resume; watermark nie przeskakuje zaległości.
+Wspólny lease ingestion obejmuje backfill, daily i snapshot. Ma owner, expiry,
+heartbeat i fence. W=1,j=true; nie wymagamy transakcji wielodokumentowych.
 
-Daily: overlap od ostatniego zatwierdzonego zakresu, nadrobienie całej luki,
-strumień aktualizacji, najdawniej sprawdzone starsze dni (także sprawy zamknięte),
-porcje starszych otwartych spraw. Brak sprawy w odpowiedzi nie jest usunięciem.
-Raport podaje zaległe dni i najstarsze sprawdzenie. Pierwszy update watermark
-zaczyna się przy najstarszej lokalnej obserwacji z overlap; wcześniejsze rewizje
-nieobserwowanych spraw mogą być wykryte tylko przez późniejsze reconciliation.
+1. Niezmienny payload operacji trafia do journal jako prepared.
+2. CAS właściciela/fence dołącza jedną operację pending i zwiększa sequence.
+3. Zmienione wersje trafiają do raw_history przed raw_current.
+4. Pełne zastąpienie raw_current ma filtr starszego write_sequence.
+5. Journal otrzymuje applied; właściciel zwalnia pending przez CAS.
+6. Checkpoint strony przesuwa się dopiero po zapisie całej strony. Pokrycie
+   dnia jest kompletne dopiero po zakończeniu wszystkich stron.
 
-Domyślna dojrzałość: wiek >=2 dni i >=2 pełne odczyty oddalone o >=12 godzin.
-To polityka lokalna, nie SLA NYC. Pierwszy backfill sam w sobie zwykle nie daje
-dojrzałego datasetu: potrzebny drugi odczyt po odstępie. Puste dojrzałe dni dają
-zero dla wszystkich skonfigurowanych grup. Dzień niedojrzały, niepobrany,
-nieopublikowany według polityki lub niekompletny ma null. Dziura wewnętrzna
-blokuje transformację, a końcowe braki wydłużają horyzont. Przy staleness>7
-prognoza jest blokowana. Korekty prawdy nie niszczą wcześniejszych wersji.
+Nowy właściciel kończy pending poprzednika przed nową operacją. Replay nie cofa
+nowszej sekwencji ani nie tworzy nowego observed_at. Świeży HTTP to nowa obserwacja.
+Paczki do 250 rekordów i 12 MB BSON mają jeden journal oraz osobne operation_id
+batch_id:index. Powtórzony klucz w paczce jest obsługiwany kolejno, zachowując A→B→A.
+Kolizję upsert przy replay uznajemy za bezpieczną dopiero po sprawdzeniu sekwencji;
+pozostałe błędy i writeConcernErrors propagujemy. Brakujące pola są usuwane przez
+pełne zastąpienie dokumentu; pola techniczne :* nie zmieniają hasha biznesowego.
 
-## Standalone journal i lease
+Snapshot kopiuje ograniczone okno referencji unique_key+revision i pochodnych,
+nie wczytuje całej surowej bazy do DataFrame. Niedokończona kopia ma oddzielną
+generację i nie jest publikowana. Agregacja Mongo sprawdza zachowanie liczności.
+Pochodne mają dataset_id i nie nadpisują poprzedniego snapshotu.
 
-Wszystkie zapisy ingestion, coverage i checkpointów przechodzą przez ten sam
-lease `ingestion`, niezależnie od Jenkins joba i CLI. Mongo ma w=1,j=true;
-nie są używane transakcje wielodokumentowe.
+## Jeden wspólny model
 
-Import zapisuje paczki do `write_batch_size=250` rekordów pod jedną autoryzacją
-journal (maksymalnie 12 MB BSON). Każda pozycja ma własne operation_id
-`batch_id:index`. Bulk write zachowuje historię przed stanem bieżącym oraz CAS
-write_sequence. Replay częściowej paczki sprawdza każdą kolizję klucza; odrzuca
-wszystkie błędy inne niż potwierdzony zapis tej samej lub nowszej sekwencji.
-Powtórzony klucz w jednej paczce jest obsługiwany kolejno, aby zachować A→B→A.
+Kandydaci: seasonal_naive, weekday_mean4, catboost_poisson. Dwa pierwsze to proste
+reguły tygodniowe. CatBoost jest jednym modelem dla wszystkich grup, z Poisson,
+CPU, ustalonym seed i naturalnymi kategoriami borough/complaint_type_group.
+Nie ma osobnych dopasowań modeli do każdej serii ani modelu korekty błędów.
 
-1. Dokument operacji z pełnym docelowym payloadem trafia do `journal` (prepared).
-2. Atomowy CAS w `pipeline_locks` sprawdza owner, fence i niewygasły lease;
-   dołącza jeden `pending` operation_id oraz zwiększa sequence. To autoryzacja.
-3. Jeśli zmieniła się treść, zapisywana jest niezmienna wersja raw_history
-   pod operation_id, z unikalnym `(unique_key, revision)`.
-4. Pełny dokument raw_current jest zastępowany pod warunkiem mniejszego
-   write_sequence. Identyczny replay albo opóźniony stary zapis nie cofnie stanu.
-5. Journal dostaje applied, następnie pending jest zwalniany przez CAS właściciela.
-6. Checkpoint strony jest kolejną trwałą operacją, dopiero po wszystkich rekordach.
-   Pokrycie dnia jest certyfikowane dopiero po zakończeniu wszystkich stron.
+Cechy numeryczne wykorzystują tylko dane do cutoff. Okna 7/28 dni kończą się na
+cutoff; opóźnienia 7/14/21/28 odnoszą się do target. Dostępność okien jest jawna.
+Kalendarz target i znane święta nie wymagają przyszłych pomiarów. Brakujące cechy
+pozostają NaN, a etykiety nie są imputowane. Wiersze treningowe mają min. 28 dni
+wcześniejszej historii w profilu produkcyjnym. Kategorie nie są ręcznie kodowane
+one-hot. has_time=True zachowuje chronologiczny porządek danych uczących.
 
-Nowy właściciel **najpierw kończy pending poprzednika**, a dopiero potem dopuszcza
-nową operację. To usuwa okno między sprawdzeniem lease a opóźnionym zapisem:
-możliwy opóźniony zapis dotyczy tego samego niezmiennego pending i przegrywa CAS
-z późniejszym stanem. Sam fence dodany do dokumentu bez tej procedury nie wystarcza.
-Heartbeat działa podczas HTTP i treningu; utrata lease blokuje dalsze zapisy.
-Bezpieczne zwolnienie sprawdza owner i fence. Zegar hosta musi być poprawnie
-synchronizowany; podstawowe wdrożenie używa jednego agenta i lokalnego Mongo.
+Train/validation/predict używają tego samego FeatureEngineer. Walidacja dzieli
+całe daty: trzy części po 14 dni, później holdout 28 dni. Dla target T dostępne
+są etykiety do T−3 przy maturity_days=2. Model jest refitowany co siedem dni;
+pomiędzy refitami cechy korzystają z nowszych dostępnych obserwacji. Nie wykorzystuje
+się holdoutu do early stopping, strojenia ani wyboru zwycięzcy.
 
-Awaria przed autoryzacją pozostawia nieautoryzowany draft, którego się nie odtwarza.
-Awaria po autoryzacji odtwarza uprzednio utrwalony payload i observed_at.
-Ponowne HTTP to nowa obserwacja z nowym czasem. Przejście A→B→A ma trzy revision;
-nie używamy unikalnego `(key, hash)` jako historii. Zapis starszej obserwacji
-lub malejącej źródłowej wersji jest odrzucany, bez cofania raw_current.
-Gdy źródło nie ma wiarygodnego czasu wersji, kolejność lokalnych obserwacji nie
-jest dowodem, że poznaliśmy wszystkie zmiany między odczytami.
+Wybór minimalizuje MAE publikowanych wyników, z deterministycznym rozstrzyganiem
+remisów i wymaganiem 2% przewagi CatBoost nad najlepszym baseline'em. Błąd kandydata
+jest raportowany, nie ukrywany. Za krótka historia prowadzi do jawnego baseline'u;
+brak poprawnego baseline'u blokuje publikację. Holdout wybranego modelu oraz
+baseline'u jest raportowany po zamrożeniu wyboru. Dane nie są automatycznie
+przycinane po zmianie trendu; diagnostyka opisuje poziom, zera i zmianę średniej.
 
-Po przerwaniu uruchom ten sam entrypoint z `--resume --run-id ID`, tą samą
-konfiguracją i parametrami. Nie kasuj checkpointów i nie zmieniaj locków ręcznie.
-Po wygaśnięciu lease następna próba odzyskuje operację. Konflikt indeksu unique
-w istniejącej bazie wymaga audytu danych; aplikacja nie usuwa kolekcji ani duplikatów.
-Liczniki insert/source_changed pochodzą z trwałej historii, nie modified_count.
-`fetched` w raporcie liczy rekordy zatwierdzonych stron; awaria przed checkpointem
-może oznaczać dodatkowy odczyt HTTP, nieudający dodatkowych spraw.
+## Wynik całkowity i publikacja
 
-## Modele i artefakty
+Poisson.predict z prediction_type=Exponent zwraca expected_count w skali średniej;
+nie eksponentujemy go ponownie. Funkcja integer_counts sprawdza nieujemność,
+skończoność i zakres, potem stosuje floor(mean+0.5). Ten sam kontrakt obowiązuje
+baseline'y, walidację, holdout oraz publikację. y_pred w Mongo jest liczbą całkowitą.
+expected_count pozostaje oddzielnym polem technicznym. CSV i interfejs udostępniają
+całkowite prognozy; suma miasta to suma tych wierszy. Błędy MAE/WAPE mogą być ułamkowe.
 
-Panel: 5 boroughs × 5 jawnych kategorii + OTHER; domyślnie dodatkowy UNKNOWN.
-UNKNOWN można wyłączyć z modelu; raw i licznik wyłączeń są zachowane. Słownik
-jest wersjonowany. Snapshot przelicza grupowanie z oryginalnego complaint_type.
-Status, closed_date i resolution_description nie są cechami napływu.
+Model ma hash artefaktu, wersje bibliotek, cech, konfiguracji i kodu wykonania.
+Rzeczywista prognoza musi przejść roundtrip pliku modelu przed publikacją.
+Wyniki są rozdzielone na modele, metadane przebiegu i 36 dokumentów forecastów.
+Completed pojawia się po komplecie zapisów oraz kontroli zegara aplikacji i Mongo
+przed lokalną północą target. Czytelnik pokazuje wyłącznie completed.
 
-Lag_k oznacza dokładnie target-k. Nie zastępujemy go ostatnią dostępną wartością;
-`last_available_count` ma osobną nazwę. Okna mają liczbę dostępnych dni i nie
-wychodzą poza cutoff. Kalendarz jest znany z góry, kodowanie grup jest stałą
-skonfigurowaną mapą. Nie ma skalerów ani uczenia preprocessingu przed foldami.
-Domyślne okno treningowe ma maksymalnie 730 dni; nie jest to wynik testu stabilności.
+Evaluate dopisuje wersjonowane oceny dopiero po uzyskaniu dojrzałych etykiet;
+nie zmienia oryginalnej prognozy. Powtórzenie zapisu nie mnoży wyników.
 
-Kandydaci: seasonal naive, średnia 4 wcześniejszych takich dni tygodnia, ARIMAX,
-SARIMAX(tydzień), ARIMAX + XGBoost OOF, globalny XGBoost Poisson.
-ARIMAX/SARIMAX mają osobne szeregi; krótkie/stałe/niezbieżne serie przechodzą na
-seasonal naive i są nadal liczone w wyniku całej rodziny. Błąd całego kandydata
-jest zapisany; nie usuwa jego trudnych grup z porównania. Korektor regresyjny
-otrzymuje signed errors z wewnętrznych originów, bez targetów zewnętrznego foldu.
+## Wznowienie i trwałość
 
-Wybór: 3×14 dni, późniejszy holdout 28 dni, min 90 dni w najwcześniejszym
-treningu. Wszystkie serie danej daty mają ten sam podział. Opóźnienie dostępności
-to maturity_days, a refit co 7 dni jest odtwarzany w walidacji. Każda sekwencja
-selection/holdout rozpoczyna się refitem. Holdout nie wybiera zwycięzcy.
-Brak wystarczającej historii daje jawny baseline; brak poprawnego baseline oznacza
-błąd. MAE waży równo każdą wymaganą parę grupa-dzień, próg zysku nad baseline=2%,
-remisy rozstrzyga jawna kolejność od prostszych modeli. WAPE przy zerze ma null.
+Po błędzie HTTP/Mongo wznowienie używa tego samego run_id, config i parametrów.
+Najpierw odtwarza journal, potem checkpoint. Ukończonego snapshotu nie pobiera
+ponownie. Po częściowym transform/prediction wznawia etap z tym samym input manifest.
+Kody wyjścia: 0 sukces/no-op, 2 konfiguracja, 3 źródło/Mongo/lease,
+4 jakość/partial, 5 modelowanie/publikacja. Kolejny etap wymaga completed wejścia.
 
-Budżet każdego kandydata to osobny natywny proces z timeoutem, limitami CPU
-i liczbą iteracji. Przekroczenie jest raportowane. ARIMA używa poziomów
-simple_differencing=False i przechodzi wszystkie dni do targetu. Przy reuse
-parametry ARIMA nie są refitowane, lecz stan jest warunkowany nowymi dojrzałymi
-obserwacjami. Korekty starszej części treningu trafiają do następnego refitu.
-
-train zawsze porównuje/trenuje; reuse wymaga jawnego lub ostatniego zgodnego
-ukończonego modelu; auto trenuje gdy brak modelu, naruszona zgodność/hash albo
-minął refit_days. Reuse zachowuje selection_run_id i pierwotną datę porównania.
-Artefakty pickle są wyłącznie z własnego zaufanego trwałego katalogu, sprawdzane
-przez SHA-256, wersje bibliotek, config_hash i schemat. Nie należy ładować cudzych
-plików pickle. Serializacja jest sprawdzana na rzeczywistej prognozie przed publikacją.
-
-Wyniki zapisują się osobno. Odbiorca odczytuje forecasts dopiero po statusie
-completed w prediction_results. Nie ma nadpisywanego wskaźnika „ostatniego”:
-zapytanie o ostatni ukończony production run pełni tę rolę. Błąd częściowego
-runu nie zmienia poprzedniego ukończonego. Nowy run tworzy historię; retry
-ukończonego runu jest no-op. Każda nowa wersja dojrzałej etykiety tworzy osobną
-forecast_evaluation, bez zmiany oryginalnej prognozy. Przedziały pozostają null
-z powodem; przedziały predykcji wymagają osobnej kalibracji.
+Mongo, modele i raporty są poza workspace. Sekrety są w env/credentials;
+nie w argumentach, config_hash ani logach. Testy używają własnych baz nyc311_test_*.
+Restart test uruchamia własny natywny mongod, nie zatrzymuje usługi użytkownika.

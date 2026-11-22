@@ -25,4 +25,5 @@ class ModelSelector:
                 "baseline": base["candidate"], "baseline_mae": denom, "improvement_over_baseline": gain,
                 "primary_metric": "MAE", "aggregation_method": "equal_weight_required_group_day_rows",
                 "tie_break_rule": list(CANDIDATES), "minimal_gain": self.cfg.min_baseline_gain,
-                "holdout_used_for_selection": False}
+                "holdout_used_for_selection": False,
+                "fallback_reason": "catboost_candidate_failed" if not any(r["candidate"] == "catboost_poisson" for r in successful) else None}

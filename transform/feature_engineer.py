@@ -9,7 +9,7 @@ from pandas.tseries.holiday import USFederalHolidayCalendar
 from pipeline.common import day
 
 GROUP = ["borough", "complaint_type_group"]
-LAGS = (1, 2, 3, 7, 14, 21, 28)
+LAGS = (7, 14, 21, 28)
 WINDOWS = (7, 28)
 
 

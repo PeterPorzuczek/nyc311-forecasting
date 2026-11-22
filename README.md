@@ -1,273 +1,150 @@
-# NYC 311 — dzienna prognoza zgłoszeń
+# NYC311 — prognoza dziennej liczby zgłoszeń
 
-Samodzielny projekt NYC311 z warstwami
-extract → load → transform → models → analytics → presentation. Aktywna domena
-to liczba **różnych unique_key według lokalnego created_date**, na dzień × borough
-× grupę complaint_type. Dane: [NYC 311 od 2020](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9/about_data).
+Jeden wspólny **CatBoostRegressor z funkcją Poisson** dla wszystkich dzielnic
+oraz kategorii. Dwa proste baseline'y: ostatni dostępny taki sam dzień tygodnia
+oraz średnia z czterech takich dni. Brak modeli dopasowywanych osobno do każdej
+serii i brak korektora reszt. Zwycięzca wynika z walidacji chronologicznej.
 
-Uruchomienie jest natywne: Python w venv, trwała usługa MongoDB standalone,
-zwykły agent Jenkins. CPU, bez wymagania GPU, chmury czy kontenerów.
+Zmienna docelowa: liczba różnych `unique_key` według lokalnego `created_date`,
+na dzień × borough × grupa complaint_type. Domyślnie 36 grup: pięć dzielnic i
+UNKNOWN, pięć wskazanych kategorii i OTHER. Źródło: [NYC311 od 2020](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9).
 
-## Lokalny przebieg na rzeczywistych danych
+## Model i liczby całkowite
 
-Projekt znajduje się w `nyc311-forecasting`, z nową historią Git.
-MongoDB: `localhost:27017`, baza **nyc311_forecasting**.
-Wykonany przebieg: **627 734 zgłoszenia, 36 prognoz na 23.11.2026, wybrany ARIMAX**.
-[Wyniki i porównanie modeli](docs/real_run.md). Gotowe polecenia i skrypt całego przebiegu: [uruchomienie lokalne](docs/local_run.md).
-Konfiguracja `config/local_bootstrap.json` dopuszcza pierwszy pełny odczyt
-56 dni danych, z jawną polityką dojrzałości i skróconymi oknami walidacji.
-Konfiguracja domyślna jest przeznaczona dla dłuższej, potwierdzonej historii.
+CatBoost otrzymuje nazwy dzielnic/kategorii bez ręcznego one-hot encodingu.
+Cechy obejmują kalendarz, święta federalne wraz z dniami sąsiednimi, ostatnie
+znane zliczenia, opóźnienia tygodniowe, średnie i odchylenia 7/28 dni oraz trend.
+Okna kończą się na ostatnim dostępnym dniu. Nie używamy statusu, daty zamknięcia,
+przyszłej rzeczywistej pogody ani etykiet późniejszych niż cutoff.
 
-## Zweryfikowane środowisko i przygotowanie hosta — jednorazowo
+Model Poissona estymuje nieujemną średnią `expected_count`, która może być
+ułamkowa. **Publikowana prognoza `y_pred` jest liczbą całkowitą**:
+`floor(expected_count + 0.5)` (23,5 → 24). W bazie średnia pozostaje oddzielnym
+polem technicznym; interfejs i CSV pokazują całkowite prognozy. Sumy dzielnic
+oraz miasta są sumami tych samych całkowitych wierszy. MAE użyte do selekcji
+liczymy na zaokrąglonych wynikach; metryki średnich zapisujemy osobno.
 
-Wykonane testy: **Windows, CPython 3.12.3, MongoDB standalone 8.2.6**.
-Biblioteki: NumPy 2.1.3, pandas 2.2.3, SciPy 1.14.1, statsmodels 0.14.4,
-XGBoost 2.1.3, scikit-learn 1.5.2, PyMongo 4.10.1. Pełna rozstrzygnięta lista,
-łącznie z zależnościami pośrednimi, jest w `requirements.lock`; testy w
-`requirements-test.lock`. Bootstrap wymaga Pythona 3.12 i nie instaluje globalnie.
+Domyślnie: 90 dni minimalnego treningu, walidacja 3×14 dni, późniejszy holdout
+28 dni, refit co siedem dni, minimalna przewaga CatBoost nad baseline'em 2% MAE.
+Parametry są ustalone przed walidacją: 400 drzew, głębokość 6, learning_rate 0,05,
+l2_leaf_reg 10, CPU_THREADS=2, seed=42. Holdout nie wybiera modelu. Porównujemy
+na nim wybranego kandydata i najlepszy baseline wyłącznie informacyjnie.
+Bez poprawnej walidacji CatBoost pozostaje kandydatem, nie obowiązkowym zwycięzcą.
 
-Docelowy host: Ubuntu 24.04 x86_64, Python 3.12, MongoDB 8.0/8.2 jako usługa,
-Jenkins LTS z Java 21 lub 25 i zwykłym agentem. Zgodność mechanizmów sprawdzono
-w dokumentacji; **nie wykonano wdrożenia na Linux/Jenkins**. Dokumentacja MongoDB
-potwierdza wsparcie Ubuntu 24.04 dla 8.0. Administrator wybiera zatwierdzony patch
-Mongo/Jenkinsa i utrzymuje aktualizacje systemowe.
+## Windows — przygotowanie i uruchomienie
 
-Administrator hosta przygotowuje narzędzia:
-
-```bash
-sudo apt-get update
-sudo apt-get install -y python3.12 python3.12-venv git curl ca-certificates gnupg libgomp1
-```
-
-Zainstaluj MongoDB z oficjalnego repo zgodnie z
-[instrukcją Ubuntu 8.0](https://www.mongodb.com/docs/v8.0/tutorial/install-mongodb-on-ubuntu/)
-lub odpowiednią instrukcją wybranego 8.2. Zachowaj istniejącą konfigurację,
-dbPath poza workspace i bindIp=127.0.0.1. Nie zmieniaj istniejącej instancji
-aplikacji tylko po to, aby uruchomić testy.
-
-```bash
-# Sprawdzenie i start zainstalowanej usługi; wyłącznie przygotowanie hosta.
-sudo systemctl status mongod --no-pager
-sudo systemctl start mongod
-sudo systemctl enable mongod
-```
-
-Zainstaluj natywny Jenkins/agent według [instrukcji Linux](https://www.jenkins.io/doc/book/installing/linux/)
-i [polityki Java](https://www.jenkins.io/doc/administration/requirements/java/).
-Wymagane pluginy: Pipeline/Declarative Pipeline, Git, Credentials Binding,
-Timestamper, JUnit. Etykietę **python-mongo** przypisz do rzeczywistego agenta,
-np. użytkownika `jenkins-agent`. Przykład katalogów (administrator, jednorazowo):
-
-```bash
-sudo install -d -o jenkins-agent -g jenkins-agent -m 0750 /srv/nyc311/models /srv/nyc311/runs
-```
-
-Mongo i agent domyślnie są na tym samym hoście. `127.0.0.1` oznacza host procesu
-agenta, nie automatycznie kontroler Jenkins. Agent na innej maszynie potrzebuje
-osiągalnego URI z credentials. Aplikacja wymaga praw readWrite do swojej bazy
-(w tym tworzenia kolekcji/indeksów); CI osobnych praw do baz `nyc311_test_*`.
-Żaden job nie wykonuje sudo, instalacji usług ani restartu wspólnego Mongo.
-
-## Szybki start na Linux — polecenia aplikacji
-
-```bash
-cd nyc311-forecasting
-bash scripts/bootstrap.sh --test
-cp .env.example .env
-# Edytuj .env: MONGO_URI, MONGO_DB_NAME i trwałe ścieżki poza workspace.
-.venv/bin/python main_healthcheck.py --write --probe-api
-
-# Pierwszy historyczny odczyt. Nie uruchamia treningu po każdym dniu.
-.venv/bin/python main_fetch_period.py --start-date 2026-05-01 --end-date 2026-11-20 \
-  --run-id backfill-initial --output-manifest artifacts/backfill-initial.json
-```
-
-Domyślna dojrzałość wymaga **dwóch pełnych odczytów oddalonych o co najmniej
-12 godzin oraz wieku dnia >=2 dni**. Nie jest to gwarancja dostawcy. Po upływie
-tego odstępu wykonaj drugi odczyt zakresu jako **nowy run**, aby dopuścić historię:
-
-```bash
-.venv/bin/python main_fetch_period.py --start-date 2026-05-01 --end-date 2026-11-20 \
-  --run-id backfill-confirmed --output-manifest artifacts/backfill-confirmed.json
-
-# Normalny daily po przygotowaniu historii:
-.venv/bin/python main_fetch.py --run-id daily-example --output-manifest artifacts/ingestion.json
-.venv/bin/python main_transform.py --input-manifest artifacts/ingestion.json \
-  --run-id daily-example --output-manifest artifacts/dataset.json
-.venv/bin/python main_prediction.py --input-manifest artifacts/dataset.json \
-  --run-id daily-example --calculation-type future_forecast --training-policy auto \
-  --output-manifest artifacts/prediction.json
-.venv/bin/python main_evaluate.py --forecast-run-id daily-example
-# Wszystkie ostatnie ukończone prognozy, po uzyskaniu kolejnych dojrzałych etykiet:
-.venv/bin/python main_evaluate.py --max-runs 100
-```
-
-Daty powyżej są przykładem z dnia implementacji; wybierz zakres i nowe ID właściwe
-dla swojej daty. Jutro jest ustalane z daty inicjalizacji w Nowym Jorku, nigdy z
-ostatniej obserwacji. `--forecast-origin-date` pozwala podać dzień jawnie.
-Po rozpoczęciu target_date produkcyjna publikacja jest blokowana. Historyczny
-eksperyment wymaga `--purpose backtest` już przy fetch; zachowuje rzeczywisty
-as_of dzisiejszego pobrania, a nie wymyśloną dawną wiedzę.
-
-Pierwszy daily bez stanu wymaga `--bootstrap-start YYYY-MM-DD` albo backfillu.
-Daty backfillu są włączne; `START_DATE`/`END_DATE` mogą zastąpić argumenty.
-Brak end oznacza raz ustalony ostatni zakończony dzień według polityki źródła.
-Zakres przed 2020 jest odrzucany. Wszystkie entrypointy mają `--help`.
-
-## Windows — środowisko użyte do testów
+Sprawdzone środowisko: CPython 3.12.3, natywna usługa MongoDB 8.2.6, CatBoost 1.2.10.
+Wszystkie wersje wraz z zależnościami pośrednimi przypięto w `requirements.lock`.
 
 ```powershell
 Get-Service MongoDB
-# Tylko gdy usługa jest zatrzymana; polecenie administracyjne:
+# Tylko jeżeli istniejąca usługa jest zatrzymana, z prawami administratora:
 Start-Service MongoDB
 
 $env:PYTHON_BIN = 'C:\Users\pporzuczek\AppData\Local\Programs\Python\Python312\python.exe'
 .\scripts\bootstrap.ps1 -Test
-$env:MONGO_URI = 'mongodb://127.0.0.1:27017'
-$env:MONGO_DB_NAME = 'nyc311_forecasting'
-$env:MODEL_ARTIFACT_DIR = "$env:LOCALAPPDATA\nyc311\models"
-$env:RUN_ARTIFACT_DIR = "$env:LOCALAPPDATA\nyc311\runs"
+Copy-Item .env.example .env
+# Ustaw w .env MONGO_URI, MONGO_DB_NAME i trwałe ścieżki poza workspace.
 .\.venv\Scripts\python.exe main_healthcheck.py --write --probe-api
+
+.\scripts\run_local.ps1 -RunId nyc311-catboost-6m-20261122 -StartDate 2026-05-21 -EndDate 2026-11-20
+# Kontynuacja tej samej próby po awarii albo idempotentne ponowienie:
+.\scripts\run_local.ps1 -RunId nyc311-catboost-6m-20261122 -StartDate 2026-05-21 -EndDate 2026-11-20 -Resume
 ```
 
-Następnie wykonaj te same entrypointy jak na Linux, zastępując interpreter przez
-`.\.venv\Scripts\python.exe`. Nie uruchamiaj `Start-Service` z codziennego joba.
-Ścieżka Python312 powyżej odpowiada sprawdzonemu komputerowi; na innym hoście
-podaj własną ścieżkę. Systemowe polecenie `python` może wskazywać inną wersję.
+Na tym komputerze `.env` wskazuje `mongodb://127.0.0.1:27017`, bazę
+**nyc311_forecasting** oraz `C:/Users/pporzuczek/AppData/Local/nyc311/models`
+i `.../runs`. Nie jest wersjonowany. Skrypt nie czyści bazy automatycznie.
+Daty i RunId powyżej identyfikują konkretny przebieg; nowe dane wymagają nowego ID.
 
-## Konfiguracja i wznowienie
+`config/local_six_months.json` obejmuje 184 dni okna modelowania. W pierwszym
+przebiegu przyjmuje jeden pełny odczyt dni mających co najmniej dwa dni.
+`config/default.json` nadal wymaga dwóch odczytów oddzielonych 12 godzinami.
+To lokalna polityka dopuszczenia danych, nie gwarancja ostateczności źródła.
+Brakujące/niekompletne dni nie stają się zerami. Pełny odczyt pustego,
+dopuszczonego dnia daje zero w każdej grupie.
 
-`config/default.json` zawiera wszystkie ustawienia. `--config` przyjmuje JSON;
-pominięte pola dostają jawne wartości domyślne. `.env` z katalogu repo jest
-ładowany lokalnie bez nadpisywania istniejących env. Jenkins przekazuje env
-przez parametry/credentials. MONGO_URI i token nie występują w argumentach,
-manifestach, config_hash ani logach. PAGE_SIZE, LOOKBACK_DAYS, CPU_THREADS mogą
-nadpisać JSON; `--page-size` nadpisuje page size. Zmiana konfiguracji wymaga nowego ID.
+## Poszczególne etapy
 
-- Domyślnie 5 boroughs i UNKNOWN; 5 wymienionych kategorii + OTHER.
-- PAGE_SIZE=5000, LOOKBACK_DAYS=7, CPU_THREADS=2.
-- Daily: maks. 200 stron na próbę, 2 starsze dni reconciliation, 500 starych otwartych kluczy.
-- Dojrzałość: 2 dni, 2 odczyty, 12h odstępu. max_staleness_days=7.
-- Walidacja: 3×14 dni, późniejszy holdout 28, min trening 90 dni, refit co 7 dni,
-  maks. 730 dni historii, limit czasu kandydata 1800 s.
-- Brak końcowych etykiet jest raportowany jako brak oceny, nie zerowy błąd.
+W każdym poleceniu używaj tej samej konfiguracji i tego samego RunId:
 
-```bash
-# Kontynuacja tej samej logicznej próby, np. po wyczerpaniu budżetu odczytu:
-.venv/bin/python main_fetch.py --run-id daily-example --resume --output-manifest artifacts/ingestion.json
-.venv/bin/python main_transform.py --run-id daily-example --resume \
-  --input-manifest daily-example:ingestion --output-manifest artifacts/dataset.json
-.venv/bin/python main_prediction.py --run-id daily-example --resume \
-  --input-manifest daily-example:dataset --training-policy auto
+```powershell
+.\.venv\Scripts\python.exe main_fetch_period.py --config config/local_six_months.json --run-id RUN --start-date 2026-05-21 --end-date 2026-11-20
+.\.venv\Scripts\python.exe main_transform.py --config config/local_six_months.json --run-id RUN --input-manifest RUN:ingestion
+.\.venv\Scripts\python.exe main_prediction.py --config config/local_six_months.json --run-id RUN --input-manifest RUN:dataset --training-policy auto
+.\.venv\Scripts\python.exe main_evaluate.py --config config/local_six_months.json --forecast-run-id RUN
 
-# Plan bez zapisów, indeksów i modeli:
-.venv/bin/python main_fetch_period.py --start-date 2026-11-01 --end-date 2026-11-02 \
-  --run-id preview --dry-run
+# Kolejny codzienny przebieg po przygotowaniu historii:
+.\.venv\Scripts\python.exe main_fetch.py --config config/local_six_months.json --run-id NOWY_RUN
+# Następnie transform/prediction/evaluate z NOWY_RUN.
 ```
 
-Resume wymaga istniejącego ID i zgodnych parametrów; nie odświeża danych ani dat
-ukończonego runu. Nowe dane wymagają nowego ID. `train` wykonuje selekcję/refit;
-`reuse --model-id ID` wymaga zgodnego modelu, a bez ID wybiera ostatni zgodny
-ukończony; `auto` trenuje przy braku modelu albo po okresie refitu. Historia
-porównań przy reuse pozostaje przypisana do `selection_run_id`.
+Daily nadrabia luki, odczytuje overlap i zmiany oraz uzgadnia starsze dni.
+Pierwszy daily bez historii wymaga `--bootstrap-start`. Target to następny dzień
+w America/New_York, a nie dzień po ostatniej obserwacji. Przy danych do 20.11
+oraz origin 22.11 target wynosi 23.11: faktyczny horyzont od danych to trzy dni.
+Po rozpoczęciu target_date publikacja produkcyjna jest blokowana także zegarem Mongo.
+Eksperyment historyczny wymaga `--purpose backtest` od początku przebiegu.
 
-Kody: 0 sukces/no-op, 2 konfiguracja/kontrakt, 3 API/Mongo/lease, 4 jakość/partial,
-5 modelowanie/publikacja. Partial blokuje kolejne etapy i w Jenkins daje FAILURE.
-Poprawny baseline fallback może dać 0 z zapisanym powodem. Brak prognozy nie jest
-udanym forecastem. Diagnostyka błędu nie loguje tekstu wyjątku sterownika Mongo.
+Każdy entrypoint ma `--help`, `--dry-run`, `--resume` i manifesty etapów.
+Ukończony run z `--resume` nie pobiera nowej wersji danych. `train` wykonuje
+nową selekcję; `reuse` wymaga zgodnego artefaktu; `auto` trenuje przy braku modelu
+lub po okresie refitu. Konfiguracja, biblioteki i SHA-256 chronią przed przypadkowym
+użyciem niezgodnego modelu. Pliki pickle wolno ładować tylko z zaufanego katalogu.
 
-## Jenkins
+## Dane, zapis i raporty
 
-Utwórz Pipeline from SCM, wskazując jeden z plików:
+Żądania API mają jawny limit (20 000 w lokalnym backfillu), keyset po czasie
+oraz tekstowym kluczu, pełne półotwarte dni i ograniczone retry dla 429/5xx.
+Limit nie oznacza kompletności dnia: strony są pobierane do krótszej odpowiedzi.
+Mongo standalone używa trwałego journal i lease, historii zmian A→B→A, checkpointów
+oraz sekwencji chroniącej przed opóźnionym zapisem. Paczki do 250 rekordów
+zachowują te same reguły odtwarzania po awarii. Wspólna usługa nie jest restartowana.
 
-| Plik | Rola |
-|---|---|
-| jenkins/Jenkinsfile.ci | venv, przypięte zależności, lint, units, obowiązkowe natywne integracyjne/smoke/restart |
-| jenkins/Jenkinsfile.backfill | daty → import historyczny → raport; bez automatycznego treningu |
-| jenkins/Jenkinsfile.daily | health → import i kompletność → preprocessing → train/reuse/forecast → ocena |
+Kolekcje i zapytania: [mongo_schema.md](docs/mongo_schema.md).
+Szczegóły czasu i odzyskiwania: [architecture.md](docs/architecture.md).
+Wyniki rzeczywistego przebiegu: [real_run.md](docs/real_run.md).
+Trwały katalog runu zawiera manifesty, jakość danych, porównanie modeli,
+predykcje walidacyjne/holdout, selekcję i `forecasts.csv`. Model oraz raporty
+pozostają poza repozytorium. Nie usuwaj ich podczas czyszczenia workspace.
 
-Wszystkie etapy jednego joba pozostają na jednym agencie `python-mongo`.
-Każdy checkout ma własny venv. `disableConcurrentBuilds()` dotyczy jednego joba;
-lease w Mongo koordynuje także inne joby i lokalne CLI. Nie ma abortPrevious.
-Harmonogram przykładowy to `TZ=America/New_York`, `H 10 * * *` — dostosuj go do
-faktycznej publikacji, nie traktuj wczoraj jako automatycznie kompletnego.
+Podgląd tylko do odczytu:
 
-Parametry: RUN_ID (puste tworzy ID builda), RESUME, START_DATE, END_DATE,
-FORECAST_ORIGIN_DATE (daily), CONFIG_PATH, PYTHON_BIN, MONGO_DB_NAME,
-MODEL_ARTIFACT_DIR, RUN_ARTIFACT_DIR, TRAINING_POLICY (daily).
-Przy retry podaj oryginalny RUN_ID i RESUME=true.
-
-Credentials typu **Secret text**: MONGO_CREDENTIAL_ID zawiera całe URI;
-SOCRATA_TOKEN_CREDENTIAL_ID jest opcjonalne. Puste ID pomija binding; lokalne
-Mongo bez auth i publiczny odczyt API działają bez sekretów. CI ma odrębny
-MONGO_TEST_CREDENTIAL_ID oraz MONGOD_TEST_BIN dla osobnej instancji restart-testu.
-CI generuje unikalną nazwę bazy z prefiksem `nyc311_test_`; nie tworzy nowej
-bazy aplikacyjnej per build. W `post always` są raporty/manifesty i JUnit.
-Niedostępny Mongo testowy jest błędem CI, nie pomyślnym skipem.
-
-`MODEL_ARTIFACT_DIR` i `RUN_ARTIFACT_DIR` muszą być bezwzględne i poza workspace.
-Kod sprawdza ten warunek. Czyszczenie workspace/venv nie usuwa Mongo ani modeli.
-Małe raporty są kopiowane do `artifacts/reports` dla Jenkins; ta kopia nie jest
-jedynym trwałym egzemplarzem. Zawartość `/srv/nyc311` należy objąć backupem.
-
-## Testy bez kontenerów
-
-```bash
-bash scripts/bootstrap.sh --test
-.venv/bin/python -m ruff check .
-.venv/bin/python -m pytest -m 'not integration' --junitxml=artifacts/unit-junit.xml
-
-export MONGO_TEST_URI=mongodb://127.0.0.1:27017
-export MONGO_TEST_DB_NAME=nyc311_test_$(date +%Y%m%d)_$(date +%s)
-export MONGOD_TEST_BIN=/usr/bin/mongod
-export REQUIRE_MONGO_TESTS=1
-.venv/bin/python -m pytest --junitxml=artifacts/full-junit.xml
+```powershell
+.\.venv\Scripts\python.exe presentation/app.py --config config/local_six_months.json --port 30130
 ```
 
-Windows:
+[Otwórz lokalne wyniki](http://127.0.0.1:30130). Pokazuje wyłącznie ukończone
+prognozy. Ocena przyszłej prognozy czeka na dojrzałe etykiety; wcześniej
+`no_mature_labels` nie oznacza zerowego błędu.
+
+## Testy i Jenkins
 
 ```powershell
 $env:MONGO_TEST_URI='mongodb://127.0.0.1:27017'
 $env:MONGO_TEST_DB_NAME='nyc311_test_local_' + [guid]::NewGuid().ToString('N')
-$env:MONGOD_TEST_BIN='C:\Program Files\MongoDB\Server\8.2\bin\mongod.exe'
 $env:REQUIRE_MONGO_TESTS='1'
+$env:MONGOD_TEST_BIN='C:\Program Files\MongoDB\Server\8.2\bin\mongod.exe'
 .\.venv\Scripts\python.exe -m ruff check .
 .\.venv\Scripts\python.exe -m pytest --junitxml=artifacts/full-junit.xml
 ```
 
-Fixture dodaje kolejny losowy suffix i usuwa wyłącznie własną bazę. Odrzuca
-nazwy aplikacyjne i niewłaściwy prefiks. Unit tests nie potrzebują Mongo; lokalnie
-brak jawnego URI/nazwy może dać skip integracji. REQUIRE_MONGO_TESTS=1 zabrania
-takiego pominięcia. Restart test uruchamia tylko własny mongod z nowym dbPath
-i portem; nie zatrzymuje usługi aplikacji ani Jenkinsa. Smoke używa interpretera
-venv, lokalnego deterministycznego serwera HTTP i prawdziwego Mongo.
+Testy tworzą i usuwają wyłącznie własne losowe bazy `nyc311_test_*`.
+Test restartu uruchamia osobny mongod z własnym portem i dbPath. Nie zatrzymuje
+aplikacyjnego MongoDB. Wyniki: [verification.md](docs/verification.md).
 
-## Wyniki i ograniczenia
+Jenkinsfile `ci`, `backfill`, `daily` używają zwykłego agenta `python-mongo`.
+Na Linux bootstrap to `bash scripts/bootstrap.sh --test`; interpreter `.venv/bin/python`.
+Host wymaga natywnego Mongo jako usługi oraz Python 3.12; joby nie instalują usług
+ani nie wykonują sudo. Trwałe katalogi np. `/srv/nyc311/models` i `/srv/nyc311/runs`
+przygotowuje administrator. `127.0.0.1` oznacza host agenta.
 
-Trwały katalog każdego runu: ingestion_summary.json, dataset_quality.json,
-model_comparison.csv/json, selection_report.json, forecasts.csv, manifest.json,
-run_report.json, diagnostyka i szczegóły walidacji. Mongo zawiera rozdzielone
-modele, prognozy i wersjonowane oceny. Zobacz [schemat i zapytania](docs/mongo_schema.md).
+Parametry jobów: RUN_ID, RESUME, START_DATE, END_DATE, FORECAST_ORIGIN_DATE,
+CONFIG_PATH, PYTHON_BIN, MONGO_DB_NAME, MODEL_ARTIFACT_DIR, RUN_ARTIFACT_DIR,
+TRAINING_POLICY. Opcjonalne credentials Secret text: MONGO_CREDENTIAL_ID
+(cały URI), SOCRATA_TOKEN_CREDENTIAL_ID. CI: MONGO_TEST_CREDENTIAL_ID i MONGOD_TEST_BIN.
+Nie wykonano wdrożenia na rzeczywistym kontrolerze Jenkins ani Linux.
 
-Podgląd opcjonalny, uruchamiany osobno:
-
-```bash
-.venv/bin/python presentation/app.py --port 30130
-```
-
-Otwórz [lokalny podgląd](http://127.0.0.1:30130). Odczyty są ograniczone i
-paginowane, pokazują ukończone runy, target_date, modele/powody z pól strukturalnych
-i faktyczne etykiety dopiero po ich dopuszczeniu. Serwer nie jest częścią batcha.
-
-API nie daje transakcyjnego snapshotu; overlap i reconciliation ograniczają
-skutki rewizji, nie gwarantują poznania wszystkich pośrednich zmian. Pełny historyczny
-import NYC może być kosztowny: journal preferuje prostą odtwarzalność standalone,
-a snapshot kopiuje referencje do wersji z ograniczonego okna. Nie przeprowadzono
-benchmarku pełnej wieloletniej bazy. Lokalną ocenę na 56 dniach rzeczywistych
-danych opisuje [raport przebiegu](docs/real_run.md).
-Brak skalibrowanych przedziałów predykcji. Dokładny point-in-time backtest
-jest poza tą wersją; raporty uczciwie oznaczają rekonstrukcję retrospektywną.
-
-Szczegóły: [architektura/czas/awarie](docs/architecture.md),
-[testy akceptacyjne](docs/acceptance.md),
-[raport wykonania](docs/verification.md), [zweryfikowane źródła](docs/sources.md).
+Walidacja jest rekonstrukcją retrospektywną z danych pobranych obecnie.
+Sześć miesięcy nie pokrywa pełnego cyklu rocznego. Nie ma skalibrowanych przedziałów
+ani danych pogodowych. Źródła i wyjaśnienia API: [sources.md](docs/sources.md).

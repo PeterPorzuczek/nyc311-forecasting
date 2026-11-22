@@ -22,10 +22,10 @@ indeksów znajdują się w `MongoDBHandler.ensure_indexes()`.
 | daily_counts | unique(dataset_id,date,borough,complaint_type_group); request_count lub null, observed_count i coverage |
 | features | ten sam unique panelu; wersjonowane cechy przyczynowe |
 | model_runs | `_id=hash(selection_run,candidate)`; metryki, błędy, rozbicia, odnośnik do szczegółów |
-| models | `_id=model_id`; skład rodziny, polityka walidacji/refitu, selection, artifact/hash/wersje |
+| models | `_id=model_id`; model współdzielony, znaczenie cech, polityka walidacji/refitu, selection, artifact/hash/wersje |
 | diagnostics | `_id=hash(run,group)`; ADF/KPSS i opisowa stabilność, bez nieograniczonych logów |
 | prediction_results | `_id=forecast_run_id`; metadane publikacji i selection, completed dopiero po wszystkich wierszach |
-| forecasts | unique(forecast_run_id,target_date,borough,complaint_type_group); wynik, model/snapshot, horyzonty, issued/as_of |
+| forecasts | unique(forecast_run_id,target_date,borough,complaint_type_group); całkowite y_pred, techniczne expected_count, rounding_policy, model/snapshot, horyzonty, issued/as_of |
 | forecast_evaluations | unique(forecast_id,label_version); y_true, y_pred, wersja datasetu, evaluated_at i metryki |
 | healthchecks | krótkotrwały sprawdzian praw zapisu/indeksowania w wybranej bazie; własny TTL |
 
