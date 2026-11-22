@@ -12,6 +12,8 @@ from pathlib import Path
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
+from pipeline.atomic import replace_file
+
 UTC = timezone.utc
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = "nyc311-v2"
@@ -102,7 +104,7 @@ def write_json(path, value):
         json.dump(value, stream, indent=2, ensure_ascii=False, default=str, allow_nan=False)
         stream.flush()
         os.fsync(stream.fileno())
-    os.replace(temp, path)
+    replace_file(temp, path)
 
 
 def git_commit():

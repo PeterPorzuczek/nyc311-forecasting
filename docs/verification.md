@@ -25,3 +25,18 @@ Podczas rzeczywistego backfillu API przerwało transfer (`ChunkedEncodingError`)
 Dodano ograniczone ponawianie identycznego żądania. Dwa nowe testy potwierdzają
 odzyskanie pełnej strony oraz błąd po wyczerpaniu prób — nigdy fałszywy pusty dzień.
 Przebieg wznowiono z checkpointu po 113 kompletnych dniach, bez czyszczenia danych.
+
+## Aktualizacja 22.11.2026 — tuning i automatyzacja
+
+- `ruff check .`: poprawnie.
+- Pełny zestaw na natywnym MongoDB: **72 passed**, 127,73 s, bez pominięć.
+- Raport: `artifacts/automation-final-junit.xml`.
+- Testy świeżości pokrycia: kompletny snapshot daje zero API, następny dzień, luka,
+  częściowe pokrycie lub nowa wersja danych unieważniają skrót.
+- Chwilowa blokada pliku Windows wykryta w pierwszym przebiegu została naprawiona
+  ograniczonym ponawianiem atomowego rename; trwały błąd dostępu nadal kończy operację błędem.
+- [Strojenie CatBoost](catboost_tuning.md): 20 prób bez odczytu holdoutu, zamrożenie
+  finalisty, końcowa ocena i zachowanie baseline zgodnie z progiem 2%.
+- Bieżące wdrożenie Jenkins jest dokumentowane w osobnym repozytorium
+  [nyc311-forecasting-ops](https://github.com/PeterPorzuczek/nyc311-forecasting-ops).
+  Wcześniejsze stwierdzenia o braku testów Jenkinsa opisują historyczny pierwszy run.
