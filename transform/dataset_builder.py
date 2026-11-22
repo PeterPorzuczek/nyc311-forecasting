@@ -15,6 +15,16 @@ class DatasetBuilder:
     def __init__(self, handler, config):
         self.store, self.db, self.cfg = handler, handler.db, config
 
+    def write_rows(self, lease, collection, rows):
+        mutations = []
+        for key, document in rows:
+            mutations.append({"collection": collection, "key": key, "document": document, "history": None})
+            if len(mutations) == self.cfg.write_batch_size:
+                lease.commit_batch(mutations)
+                mutations = []
+        if mutations:
+            lease.commit_batch(mutations)
+
     def snapshot(self, context, lease):
         if context.get("snapshot_id"):
             return context
@@ -109,6 +119,7 @@ class DatasetBuilder:
                     continue
                 counts[(key["date"], key["borough"], key["category"])] = row["count"]
             panel = []
+            count_rows = []
             mature_days = []
             for date_value in dates(snap["start_date"], snap["end_date"]):
                 cov = coverage.get(date_value, {})
@@ -123,9 +134,10 @@ class DatasetBuilder:
                            "observed_count": counts[(date_value, area, category)],
                            "coverage_status": "mature" if eligible else "missing_or_immature",
                            "coverage_version": cov.get("version"), "schema_version": SCHEMA}
-                    lease.commit("daily_counts", row["_id"], row)
+                    count_rows.append((row["_id"], row))
                     panel.append({k: row[k] for k in ("date", "borough", "complaint_type_group", "request_count")})
                     balance_hash.append([date_value, area, category, count])
+            self.write_rows(lease, "daily_counts", count_rows)
             if sum(counts.values()) + excluded != rows_count or rows_count != snap["raw_records"]:
                 raise QualityError("Snapshot-panel conservation failed")
             if not mature_days:
@@ -138,10 +150,12 @@ class DatasetBuilder:
             frame = pd.DataFrame(panel)
             from transform.feature_engineer import FeatureEngineer
             features = FeatureEngineer(self.cfg).training_frame(frame)
+            feature_rows = []
             for row in features.to_dict("records"):
                 clean = {k: None if pd.isna(v) else v for k, v in row.items()}
                 key = digest([dataset_id, row["date"], row["borough"], row["complaint_type_group"]])
-                lease.commit("features", key, {**clean, "dataset_id": dataset_id, "feature_schema_version": self.cfg.feature_schema_version})
+                feature_rows.append((key, {**clean, "dataset_id": dataset_id, "feature_schema_version": self.cfg.feature_schema_version}))
+            self.write_rows(lease, "features", feature_rows)
             quality = {"raw_records": rows_count, "panel_observed_total": sum(counts.values()), "excluded_unknown": excluded,
                        "unknown_records": self.db.snapshot_rows.count_documents({"snapshot_id": snapshot_id, "borough": "UNKNOWN"}),
                        "conservation_passed": True, "mature_days": len(mature_days), "data_through_date": through,
