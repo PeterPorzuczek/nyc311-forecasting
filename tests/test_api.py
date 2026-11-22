@@ -59,6 +59,27 @@ def test_permanent_4xx_and_timeout_exhaustion(config):
         NYC311Scraper(config, session, Mock()).request({})
 
 
+def test_truncated_response_retries_same_page(config):
+    session, sleep = Mock(), Mock()
+    session.get.side_effect = [requests.exceptions.ChunkedEncodingError("Response ended prematurely"),
+                               response([row("2")])]
+    api = NYC311Scraper(config, session, sleep)
+    rows, cursor = api.page("created", *api.day_bounds("2026-11-01"))
+    assert rows == [row("2")] and cursor == [row()["created_date"], "2"]
+    assert session.get.call_args_list[0] == session.get.call_args_list[1]
+    assert api.retries == 1 and sleep.call_count == 1
+
+
+def test_truncated_response_exhaustion_is_not_empty_day(config):
+    session, sleep = Mock(), Mock()
+    session.get.side_effect = requests.exceptions.ChunkedEncodingError("Response ended prematurely")
+    api = NYC311Scraper(config, session, sleep)
+    with pytest.raises(APIError, match="exhausted"):
+        api.page("created", *api.day_bounds("2026-11-01"))
+    assert session.get.call_count == config.retry_attempts
+    assert sleep.call_count == config.retry_attempts - 1
+
+
 def test_loop_and_out_of_range_rejected(config):
     session = Mock()
     api = NYC311Scraper(config, session)

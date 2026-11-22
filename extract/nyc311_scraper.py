@@ -52,7 +52,8 @@ class NYC311Scraper:
                 if not isinstance(payload, list) or any(not isinstance(x, dict) for x in payload):
                     raise APIError("Expected array of records, received error/object")
                 return payload
-            except (requests.Timeout, requests.ConnectionError, requests.HTTPError) as exc:
+            except (requests.Timeout, requests.ConnectionError, requests.HTTPError,
+                    requests.exceptions.ChunkedEncodingError) as exc:
                 if attempt + 1 == self.config.retry_attempts:
                     raise APIError("Socrata transport/retry budget exhausted (HTTP " + str(getattr(response, "status_code", None)) + ")", getattr(response, "status_code", None)) from exc
                 delay = min(self.config.retry_base_seconds * 2 ** attempt + random.random(), self.config.retry_max_seconds)
@@ -64,7 +65,8 @@ class NYC311Scraper:
                         delay = max(0, (parsedate_to_datetime(retry_after) - utcnow()).total_seconds())
                     if delay > self.config.retry_max_seconds:
                         raise APIError("Retry-After exceeds configured wait budget; retry later", 429)
-                log("api_retry", stage="ingestion", http_status=getattr(response, "status_code", None), attempt=attempt+1, wait_seconds=round(delay, 2))
+                log("api_retry", stage="ingestion", http_status=getattr(response, "status_code", None),
+                    error_type=type(exc).__name__, attempt=attempt+1, wait_seconds=round(delay, 2))
                 self.retries += 1
                 self.sleep(max(0, delay))
         raise APIError("Unreachable retry state")
