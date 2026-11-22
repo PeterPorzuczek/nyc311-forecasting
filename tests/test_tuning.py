@@ -1,14 +1,14 @@
 from dataclasses import asdict
 import pickle
 
-from catboost import Pool
+from catboost import CatBoostRegressor, Pool
 import numpy as np
 import pandas as pd
 import pytest
 
 from models.count_model import GlobalCountModel
 from models.tuning import score_frame
-from models.validation import validate_candidate
+from models.validation import candidate_names, make_model, validate_candidate
 from pipeline.common import ModelingError, digest
 from tests.test_data_time import panel_fixture
 from transform.feature_engineer import CATEGORICAL, FeatureEngineer
@@ -70,3 +70,24 @@ def test_development_scoring_refuses_holdout_rows(config):
     frame = FeatureEngineer(config).training_frame(panel)
     with pytest.raises(ModelingError, match="Holdout rows"):
         score_frame(frame, config, ["2026-08-25"], development_end="2026-08-30")
+
+
+def test_auxiliary_importance_respects_cpu_budget(config, monkeypatch):
+    seen = []
+    original = CatBoostRegressor.get_feature_importance
+
+    def capture(self, *args, **kwargs):
+        seen.append(kwargs.get("thread_count"))
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(CatBoostRegressor, "get_feature_importance", capture)
+    GlobalCountModel(config).fit(panel_fixture(config, 20))
+    assert seen and all(n == config.cpu_threads for n in seen)
+
+
+def test_candidate_name_matches_training_objective(config):
+    config.catboost_loss = "MAE"
+    assert candidate_names(config)[-1] == "catboost_mae"
+    assert isinstance(make_model("catboost_mae", config), GlobalCountModel)
+    with pytest.raises(ModelingError):
+        make_model("catboost_poisson", config)

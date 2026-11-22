@@ -10,13 +10,17 @@ from models.count_model import GlobalCountModel
 from models.output import ROUNDING_POLICY, integer_counts
 from pipeline.common import ModelingError, day
 
-CANDIDATES = ("seasonal_naive", "weekday_mean4", "catboost_poisson")
+CANDIDATES = ("seasonal_naive", "weekday_mean4", "catboost_poisson", "catboost_mae")
+
+
+def candidate_names(config):
+    return (*CANDIDATES[:2], "catboost_" + config.catboost_loss.lower())
 
 
 def make_model(name, config):
     if name in CANDIDATES[:2]:
         return SeasonalBaseline(config, 1 if name == "seasonal_naive" else 4)
-    if name == "catboost_poisson":
+    if name in CANDIDATES[2:] and name == candidate_names(config)[-1]:
         return GlobalCountModel(config)
     raise ModelingError("Unknown candidate")
 

@@ -55,6 +55,7 @@ def main():
     write_json(out / "incumbent_holdout.json", baseline)
     promote = frozen["eligible"] and finalist["metrics"]["mae"] < baseline["metrics"]["mae"]
     gate = {"completed_at": utcnow(), "protocol_hash": frozen["protocol_hash"], "frozen_selection_sha256": frozen_hash,
+            "dataset_id": source["dataset_id"], "panel_checksum": digest(panel.to_dict("records")),
             "trial": frozen["trial"], "selection_eligible": frozen["eligible"], "finalist_holdout": finalist["metrics"],
             "incumbent_holdout": baseline["metrics"], "decision": "promote" if promote else "retain_incumbent",
             "reason": "selection_threshold_and_lower_holdout_MAE" if promote else "new_model_did_not_pass_both_predeclared_gates",
