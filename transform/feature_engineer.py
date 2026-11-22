@@ -9,6 +9,7 @@ from pandas.tseries.holiday import USFederalHolidayCalendar
 from pipeline.common import day
 
 GROUP = ["borough", "complaint_type_group"]
+CATEGORICAL = GROUP + ["series_id", "weekday_category"]
 LAGS = (7, 14, 21, 28)
 WINDOWS = (7, 28)
 
@@ -60,6 +61,30 @@ class FeatureEngineer:
             row["last_available_count"] = next(reversed(values.values())) if values else np.nan
             row["effective_horizon"] = (target - through).days
             row["data_staleness"] = (target - through).days - 1
+            if self.cfg.feature_schema_version == "nyc311-features-v3":
+                same8 = [y for d, y in values.items() if day(d).weekday() == target.weekday()][-8:]
+                same4 = same8[-4:]
+                row.update(series_id=area + "|" + cat, weekday_category=str(target.weekday()))
+                for name, value in (("same_weekday_median4", np.median(same4) if same4 else np.nan),
+                                    ("same_weekday_mean8", np.mean(same8) if same8 else np.nan),
+                                    ("same_weekday_std4", np.std(same4) if same4 else np.nan)):
+                    row[name] = float(value)
+                row["same_weekday_trend"] = ((np.mean(same4[-2:]) - np.mean(same4[:2])) / (row["same_weekday_mean"] + 1)
+                                               if len(same4) == 4 else np.nan)
+                row["level_ratio_7_28"] = (row["rolling_mean_7"] + 1) / (row["rolling_mean_28"] + 1)
+                # Compare each recent day with *its own* previous weekdays.
+                # This separates recent growth from the weekday composition.
+                ratios = []
+                for i in range(14):
+                    recent_day = through - timedelta(days=i)
+                    actual = values.get(recent_day.isoformat())
+                    past = [values.get((recent_day - timedelta(days=7*j)).isoformat()) for j in range(1, 5)]
+                    past = [v for v in past if v is not None]
+                    ratios.append((actual + 1) / (np.mean(past) + 1) if actual is not None and len(past) >= 2 else np.nan)
+                for window in (7, 14):
+                    valid = np.asarray(ratios[:window])
+                    valid = valid[np.isfinite(valid)]
+                    row[f"weekday_adjusted_ratio_{window}"] = float(np.mean(valid)) if len(valid) else np.nan
             output.append(row)
         return pd.DataFrame(output)
 
@@ -76,5 +101,5 @@ class FeatureEngineer:
     def matrix(frame):
         result = frame.drop(columns=["date", "request_count"], errors="ignore").copy()
         for name in result:
-            result[name] = result[name].astype(str) if name in GROUP else result[name].astype("float32")
+            result[name] = result[name].astype(str) if name in CATEGORICAL else result[name].astype("float32")
         return result

@@ -152,6 +152,9 @@ class Config:
     catboost_depth: int = 6
     catboost_learning_rate: float = 0.05
     catboost_l2_leaf_reg: float = 10.0
+    catboost_loss: str = "Poisson"
+    catboost_feature_set: str = "legacy"
+    catboost_offset: bool = False
     min_feature_history_days: int = 28
     min_baseline_gain: float = 0.02
     max_staleness_days: int = 7
@@ -175,6 +178,10 @@ class Config:
             raise ConfigError("Categories must be distinct; OTHER is added automatically")
         if not 1 <= self.catboost_depth <= 10 or not 0 < self.catboost_learning_rate <= 1 or self.catboost_l2_leaf_reg < 0:
             raise ConfigError("Invalid CatBoost parameters")
+        if self.catboost_loss not in ("Poisson", "MAE") or self.catboost_feature_set not in ("legacy", "stationary", "seasonal"):
+            raise ConfigError("Invalid count-model objective or feature set")
+        if not isinstance(self.catboost_offset, bool):
+            raise ConfigError("catboost_offset must be boolean")
         if self.max_training_days < self.min_train_days + self.folds * self.fold_days + self.holdout_days + self.maturity_days:
             raise ConfigError("Training window too small for validation contract")
         if not 0 <= self.min_baseline_gain < 1:
@@ -183,7 +190,12 @@ class Config:
 
     @property
     def hash(self):
-        return digest(asdict(self))
+        data = asdict(self)
+        # Preserve compatibility of already published v2 configurations.
+        for key, default in (("catboost_loss", "Poisson"), ("catboost_feature_set", "legacy"), ("catboost_offset", False)):
+            if data[key] == default:
+                del data[key]
+        return digest(data)
 
     @property
     def groups(self):
