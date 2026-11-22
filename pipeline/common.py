@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 UTC = timezone.utc
 ROOT = Path(__file__).resolve().parents[1]
-SCHEMA = "nyc311-v1"
+SCHEMA = "nyc311-v2"
 
 
 class PipelineError(Exception):
@@ -128,7 +128,8 @@ class Config:
     cpu_threads: int = 2
     connect_timeout_seconds: int = 10
     read_timeout_seconds: int = 60
-    retry_attempts: int = 4
+    retry_attempts: int = 6
+    retry_base_seconds: float = 5
     retry_max_seconds: int = 60
     lease_seconds: int = 120
     maturity_days: int = 2
@@ -145,17 +146,17 @@ class Config:
     fold_days: int = 14
     holdout_days: int = 28
     refit_days: int = 7
-    inner_oof_days: int = 14
     max_training_days: int = 730
     candidate_timeout_seconds: int = 1800
-    arima_order: list = field(default_factory=lambda: [1, 1, 1])
-    arima_maxiter: int = 100
-    xgb_estimators: int = 150
-    xgb_depth: int = 4
+    catboost_iterations: int = 400
+    catboost_depth: int = 6
+    catboost_learning_rate: float = 0.05
+    catboost_l2_leaf_reg: float = 10.0
+    min_feature_history_days: int = 28
     min_baseline_gain: float = 0.02
     max_staleness_days: int = 7
     seed: int = 42
-    feature_schema_version: str = "nyc311-features-v1"
+    feature_schema_version: str = "nyc311-features-v2"
     mongo_timeout_ms: int = 5000
 
     def validate(self):
@@ -163,7 +164,7 @@ class Config:
             raise ConfigError("write_batch_size must be an integer in 1..1000")
         day(self.source_start_date)
         ZoneInfo(self.business_timezone)
-        positive = ["page_size", "cpu_threads", "retry_attempts", "lease_seconds", "maturity_days", "maturity_min_reads", "daily_page_budget", "min_train_days", "folds", "fold_days", "holdout_days", "refit_days", "inner_oof_days", "candidate_timeout_seconds", "arima_maxiter", "xgb_estimators", "source_completed_lag_days", "max_staleness_days"]
+        positive = ["page_size", "cpu_threads", "retry_attempts", "lease_seconds", "maturity_days", "maturity_min_reads", "daily_page_budget", "min_train_days", "folds", "fold_days", "holdout_days", "refit_days", "candidate_timeout_seconds", "catboost_iterations", "catboost_depth", "min_feature_history_days", "retry_base_seconds", "source_completed_lag_days", "max_staleness_days"]
         if any(getattr(self, key) <= 0 for key in positive):
             raise ConfigError("Positive configuration values required")
         if self.unknown_policy not in ("include", "exclude") or self.update_mode not in ("auto", "enabled", "disabled"):
@@ -172,8 +173,8 @@ class Config:
             raise ConfigError("Invalid page size, training length or maturity lag")
         if len(set(self.categories)) != len(self.categories) or "OTHER" in self.categories:
             raise ConfigError("Categories must be distinct; OTHER is added automatically")
-        if len(self.arima_order) != 3 or any(x < 0 for x in self.arima_order):
-            raise ConfigError("Invalid ARIMA order")
+        if not 1 <= self.catboost_depth <= 10 or not 0 < self.catboost_learning_rate <= 1 or self.catboost_l2_leaf_reg < 0:
+            raise ConfigError("Invalid CatBoost parameters")
         if self.max_training_days < self.min_train_days + self.folds * self.fold_days + self.holdout_days + self.maturity_days:
             raise ConfigError("Training window too small for validation contract")
         if not 0 <= self.min_baseline_gain < 1:

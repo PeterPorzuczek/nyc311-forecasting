@@ -21,8 +21,8 @@ def safe_test_database(name):
 def config():
     return Config(boroughs=["QUEENS"], categories=["Noise - Residential"], unknown_policy="exclude",
                   page_size=2, maturity_days=2, maturity_min_reads=1, maturity_read_separation_hours=0,
-                  min_train_days=14, folds=2, fold_days=2, holdout_days=3, inner_oof_days=3,
-                  arima_maxiter=60, xgb_estimators=8, update_mode="disabled", max_training_days=365,
+                  min_train_days=14, folds=2, fold_days=2, holdout_days=3, min_feature_history_days=7,
+                  catboost_iterations=30, catboost_depth=3, update_mode="disabled", max_training_days=365,
                   candidate_timeout_seconds=60)
 
 

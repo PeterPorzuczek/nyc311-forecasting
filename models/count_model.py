@@ -1,15 +1,9 @@
+"""One shared, categorical CatBoost Poisson model for the complete panel."""
 import numpy as np
-from xgboost import XGBRegressor
+from catboost import CatBoostRegressor
 
 from pipeline.common import ModelingError
-from transform.feature_engineer import FeatureEngineer
-
-
-def xgb_parameters(config):
-    return dict(n_estimators=config.xgb_estimators, max_depth=config.xgb_depth,
-                learning_rate=0.05, subsample=1.0, colsample_bytree=1.0,
-                tree_method="hist", device="cpu", n_jobs=config.cpu_threads,
-                random_state=config.seed)
+from transform.feature_engineer import FeatureEngineer, GROUP
 
 
 class GlobalCountModel:
@@ -20,25 +14,32 @@ class GlobalCountModel:
 
     def fit(self, panel):
         frame = self.fe.training_frame(panel)
-        frame = frame[(frame.history_days >= 7) & frame.request_count.notna()]
+        frame = frame[(frame.history_days >= self.cfg.min_feature_history_days) & frame.request_count.notna()]
+        frame = frame.sort_values(["date", *GROUP]).reset_index(drop=True)
         if frame.empty:
             raise ModelingError("Insufficient count-model training labels")
+        self.training_rows = len(frame)
         self.columns = list(self.fe.matrix(frame).columns)
         self.all_zero = bool((frame.request_count == 0).all())
         if not self.all_zero:
-            # Explicit mean-scale intercept avoids the 2.1.3 automatic Poisson
-            # intercept pathology; fitted only on this fold's training labels.
-            self.model = XGBRegressor(objective="count:poisson", base_score=max(float(frame.request_count.mean()), 1e-6),
-                                      **xgb_parameters(self.cfg))
-            self.model.fit(self.fe.matrix(frame), frame.request_count.to_numpy(dtype=float))
+            self.model = CatBoostRegressor(
+                loss_function="Poisson", iterations=self.cfg.catboost_iterations,
+                depth=self.cfg.catboost_depth, learning_rate=self.cfg.catboost_learning_rate,
+                l2_leaf_reg=self.cfg.catboost_l2_leaf_reg, thread_count=self.cfg.cpu_threads,
+                random_seed=self.cfg.seed, task_type="CPU", has_time=True,
+                allow_writing_files=False, verbose=False, allow_const_label=True)
+            self.model.fit(self.fe.matrix(frame), frame.request_count.to_numpy(dtype=float), cat_features=GROUP)
+            self.feature_importance = dict(zip(self.columns, self.model.feature_importances_.tolist(), strict=True))
+        else:
+            self.feature_importance = {}
         return self
 
     def predict(self, panel, target_date, through):
         if self.all_zero:
             return np.zeros(len(self.cfg.groups))
         matrix = self.fe.matrix(self.fe.for_date(panel, target_date, through))[self.columns]
-        # sklearn predict returns the inverse-link mean; do NOT exponentiate it.
-        result = self.model.predict(matrix).astype(float)
+        # The Poisson raw margin is log(mean); request the mean exactly once.
+        result = np.asarray(self.model.predict(matrix, prediction_type="Exponent", thread_count=self.cfg.cpu_threads), dtype=float)
         if not np.isfinite(result).all() or (result < 0).any():
             raise ModelingError("Invalid Poisson output scale")
         return result

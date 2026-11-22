@@ -1,9 +1,9 @@
-"""Extends the original out-of-sample selection idea to every count candidate."""
+"""Deterministic selection on published whole-count validation errors."""
 from models.validation import CANDIDATES
 from pipeline.common import ModelingError
 
 
-class MultivariateAdjustedEngine:
+class ModelSelector:
     def __init__(self, config):
         self.cfg = config
 
@@ -20,7 +20,7 @@ class MultivariateAdjustedEngine:
         gain = (denom - best["metrics"]["mae"]) / denom if denom else 0.0
         reason = "lowest_selection_MAE"
         if best["candidate"] not in CANDIDATES[:2] and gain < self.cfg.min_baseline_gain:
-            best, gain, reason = base, 0.0, "complex_model_gain_below_threshold"
+            best, gain, reason = base, 0.0, "catboost_gain_below_threshold"
         return {"selected_model": best["candidate"], "selection_reason": reason,
                 "baseline": base["candidate"], "baseline_mae": denom, "improvement_over_baseline": gain,
                 "primary_metric": "MAE", "aggregation_method": "equal_weight_required_group_day_rows",

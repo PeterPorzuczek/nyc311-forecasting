@@ -7,21 +7,16 @@ import numpy as np
 from analytics.diagnostics import metrics
 from models.baselines import SeasonalBaseline
 from models.count_model import GlobalCountModel
-from models.ml_hybrid import MLHybridCorrector
-from models.multivariate import MultivariateEngine
+from models.output import ROUNDING_POLICY, integer_counts
 from pipeline.common import ModelingError, day
 
-CANDIDATES = ("seasonal_naive", "weekday_mean4", "arimax", "sarimax", "hybrid", "xgboost_poisson")
+CANDIDATES = ("seasonal_naive", "weekday_mean4", "catboost_poisson")
 
 
 def make_model(name, config):
     if name in CANDIDATES[:2]:
         return SeasonalBaseline(config, 1 if name == "seasonal_naive" else 4)
-    if name in ("arimax", "sarimax"):
-        return MultivariateEngine(config, seasonal=name == "sarimax")
-    if name == "hybrid":
-        return MLHybridCorrector(config)
-    if name == "xgboost_poisson":
+    if name == "catboost_poisson":
         return GlobalCountModel(config)
     raise ModelingError("Unknown candidate")
 
@@ -49,15 +44,16 @@ def validate_candidate(name, panel, config, evaluation_dates):
             last_refit = day(target)
             failures.extend(getattr(model, "failures", []))
             provenance.extend(getattr(model, "provenance", []))
-        predictions = model.predict(training, target, through)
+        expected = model.predict(training, target, through)
+        predictions = integer_counts(expected)
         clipped += getattr(model, "clipped", 0)
         truth = panel[panel.date == target].set_index(["borough", "complaint_type_group"])
-        for (area, cat), pred in zip(config.groups, predictions, strict=True):
+        for (area, cat), pred, mean in zip(config.groups, predictions, expected, strict=True):
             actual = float(truth.loc[(area, cat), "request_count"])
             if not np.isfinite(actual) or not np.isfinite(pred) or pred < 0:
                 raise ModelingError("Validation cannot omit a required group or invalid prediction")
             records.append({"date": target, "borough": area, "complaint_type_group": cat,
-                            "y_true": actual, "y_pred": float(pred)})
+                            "y_true": actual, "y_pred": int(pred), "expected_count": float(mean)})
     result = metrics([r["y_true"] for r in records], [r["y_pred"] for r in records])
     breakdown = {}
     for field in ("borough", "complaint_type_group"):
@@ -65,7 +61,8 @@ def validate_candidate(name, panel, config, evaluation_dates):
         for label in sorted({r[field] for r in records}):
             group = [r for r in records if r[field] == label]
             breakdown[field][label] = metrics([r["y_true"] for r in group], [r["y_pred"] for r in group])
-    return {"candidate": name, "status": "ok", "metrics": result, "breakdown": breakdown,
+    return {"candidate": name, "status": "ok", "metrics": result, "rounding_policy": ROUNDING_POLICY,
+            "expected_count_metrics": metrics([r["y_true"] for r in records], [r["expected_count"] for r in records]), "breakdown": breakdown,
             "days": len(evaluation_dates), "failures": failures, "oof_provenance": provenance,
             "clipped_predictions": clipped, "duration_seconds": time.monotonic() - started,
             "cpu_threads": config.cpu_threads, "records": records}
