@@ -1,0 +1,28 @@
+"""Extends the original out-of-sample selection idea to every count candidate."""
+from models.validation import CANDIDATES
+from pipeline.common import ModelingError
+
+
+class MultivariateAdjustedEngine:
+    def __init__(self, config):
+        self.cfg = config
+
+    def select(self, results):
+        successful = [r for r in results if r["status"] == "ok" and r["metrics"]["mae"] is not None]
+        baselines = [r for r in successful if r["candidate"] in CANDIDATES[:2]]
+        if not baselines:
+            raise ModelingError("No valid baseline: no forecast")
+        def rank(r):
+            return (round(r["metrics"]["mae"], 10), CANDIDATES.index(r["candidate"]))
+        base = min(baselines, key=rank)
+        best = min(successful, key=rank)
+        denom = base["metrics"]["mae"]
+        gain = (denom - best["metrics"]["mae"]) / denom if denom else 0.0
+        reason = "lowest_selection_MAE"
+        if best["candidate"] not in CANDIDATES[:2] and gain < self.cfg.min_baseline_gain:
+            best, gain, reason = base, 0.0, "complex_model_gain_below_threshold"
+        return {"selected_model": best["candidate"], "selection_reason": reason,
+                "baseline": base["candidate"], "baseline_mae": denom, "improvement_over_baseline": gain,
+                "primary_metric": "MAE", "aggregation_method": "equal_weight_required_group_day_rows",
+                "tie_break_rule": list(CANDIDATES), "minimal_gain": self.cfg.min_baseline_gain,
+                "holdout_used_for_selection": False}

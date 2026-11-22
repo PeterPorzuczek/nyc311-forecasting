@@ -1,0 +1,250 @@
+"""Selection, holdout, persistent artifacts and atomic logical publication."""
+import hashlib
+import importlib.metadata
+import os
+import pickle
+import time
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import numpy as np
+import pandas as pd
+
+from analytics.diagnostics import QuantDiagnostics
+from analytics.stability import StabilityManager
+from models.budget import bounded, fit_model
+from models.multivariate_adjusted import MultivariateAdjustedEngine
+from models.validation import CANDIDATES, date_folds, validate_candidate
+from pipeline.common import (ConfigError, ModelingError, QualityError, artifact_dir, day,
+                             digest, ensure_future, horizons, utcnow, write_json)
+from pipeline.manifests import export_manifest, save_manifest, stage_manifest
+from transform.dataset_builder import DatasetBuilder
+
+
+def library_versions():
+    return {name: importlib.metadata.version(name) for name in ("numpy", "pandas", "statsmodels", "xgboost", "scikit-learn", "pymongo")}
+
+
+def save_model(model, model_id, cfg):
+    path = artifact_dir("model") / (model_id + ".pickle")
+    data = pickle.dumps(model, protocol=5)
+    temp = path.with_suffix(".tmp")
+    with temp.open("wb") as stream:
+        stream.write(data)
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(temp, path)
+    return {"path": str(path), "sha256": hashlib.sha256(data).hexdigest(), "format": "trusted_local_python_pickle_v5",
+            "library_versions": library_versions(), "feature_schema_version": cfg.feature_schema_version}
+
+
+def load_model(metadata, cfg):
+    if metadata["config_hash"] != cfg.hash or metadata["artifact"]["feature_schema_version"] != cfg.feature_schema_version:
+        raise ModelingError("Model configuration or feature schema incompatible")
+    if metadata["artifact"]["library_versions"] != library_versions():
+        raise ModelingError("Model library versions differ; retrain")
+    path = Path(metadata["artifact"]["path"]).resolve()
+    if artifact_dir("model") not in path.parents:
+        raise ModelingError("Model path outside configured trusted artifact directory")
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != metadata["artifact"]["sha256"]:
+        raise ModelingError("Model artifact checksum mismatch")
+    return pickle.loads(data)
+
+
+class Predictor:
+    def __init__(self, handler, config):
+        self.store, self.db, self.cfg = handler, handler.db, config
+
+    def run(self, dataset, attempt_id, policy="auto", model_id=None, resume=False, output=None):
+        try:
+            return self._run(dataset, attempt_id, policy, model_id, resume, output)
+        except Exception as exc:
+            from pipeline.manifests import record_failure
+            record_failure(self.store, dataset["run_id"], attempt_id, "prediction", exc, output)
+            raise
+
+    def _run(self, dataset, attempt_id, policy="auto", model_id=None, resume=False, output=None):
+        run_id, cfg = dataset["run_id"], self.cfg
+        with self.store.lease("prediction:" + run_id, attempt_id) as lease:
+            previous = self.db.manifests.find_one({"_id": run_id + ":prediction"})
+            context = self.db.pipeline_runs.find_one({"_id": run_id})
+            existing = self.db.prediction_results.find_one({"_id": run_id})
+            parameters = {"dataset_id": dataset["dataset_id"], "training_policy": policy, "requested_model_id": model_id}
+            if existing and existing["parameters"] != parameters:
+                raise ConfigError("Prediction resume parameters differ")
+            if previous and previous["status"] == "completed":
+                if not resume:
+                    raise ConfigError("Forecast already completed; use --resume")
+                export_manifest(previous, output)
+                return previous
+            if existing and existing["status"] == "completed":
+                # A crash after publication but before the small manifest write.
+                manifest = stage_manifest(context, attempt_id, "prediction", "completed", **existing["manifest_values"])
+                save_manifest(self.store, manifest, lease, output)
+                return manifest
+            if existing and not resume:
+                raise ConfigError("Unfinished prediction requires --resume")
+            ensure_future(context)
+            temporal = horizons(context["forecast_origin_date"], context["target_date"], dataset["data_through_date"])
+            if temporal["data_staleness_days"] > cfg.max_staleness_days:
+                raise QualityError("Data too stale for an admissible forecast")
+            if temporal["effective_horizon_days"] <= 0:
+                raise ModelingError("Target is not after the last admitted day")
+            lease.commit("prediction_results", run_id, {"run_id": run_id, "status": "running", "parameters": parameters,
+                          "target_date": context["target_date"], "started_at": utcnow(), "purpose": context["purpose"], "attempt_id": attempt_id})
+            panel = DatasetBuilder(self.store, cfg).load_panel(dataset["dataset_id"])
+            directory = artifact_dir("run") / run_id
+            started = time.monotonic()
+            metadata = self.db.models.find_one({"_id": model_id, "status": "completed"}) if model_id else self.db.models.find_one(
+                {"config_hash": cfg.hash, "status": "completed", "trained_through": {"$lte": dataset["data_through_date"]}}, sort=[("trained_at", -1)])
+            model = None
+            reuse_error = None
+            if policy != "train" and metadata:
+                age = (day(dataset["data_through_date"]) - day(metadata["trained_through"])).days
+                if age < 0:
+                    raise ModelingError("Model was trained beyond this dataset cutoff")
+                if policy == "reuse" or 0 <= age < cfg.refit_days:
+                    try:
+                        model = load_model(metadata, cfg)
+                    except (ModelingError, OSError) as exc:
+                        reuse_error = str(exc)
+                        if policy == "reuse":
+                            raise
+            if policy == "reuse" and model is None:
+                raise ModelingError("reuse requires a completed compatible model artifact")
+            if model is None:
+                model, metadata = self.train(panel, dataset, context, lease, directory)
+                metadata["auto_retrain_reason"] = reuse_error or "missing_or_due_for_refit"
+            else:
+                write_json(directory / "selection_report.json", {**metadata["selection"], "reused": True,
+                            "selection_run_id": metadata["selection_run_id"], "selection_date": metadata["selection_date"]})
+                prior_reports = list(self.db.model_runs.find({"run_id": metadata["selection_run_id"]}, {"_id": 0}))
+                write_json(directory / "model_comparison.json", {"reused_from": metadata["selection_run_id"], "reports": prior_reports})
+                pd.DataFrame([{"candidate": r["candidate"], "status": r["status"], **r.get("metrics", {})}
+                              for r in prior_reports]).to_csv(directory / "model_comparison.csv", index=False)
+            lease.check()
+            predictions = model.predict(panel, context["target_date"], dataset["data_through_date"])
+            if len(predictions) != len(cfg.groups) or not np.isfinite(predictions).all() or (predictions < 0).any():
+                raise ModelingError("Invalid forecast values or group coverage")
+            issued_at = utcnow()
+            ensure_future(context, issued_at)
+            rows = []
+            selection = metadata["selection"]
+            fallback_reason = selection.get("fallback_reason")
+            for group, value in zip(cfg.groups, predictions, strict=True):
+                key = digest([run_id, context["target_date"], *group])
+                row = {"_id": key, "forecast_run_id": run_id, "model_id": metadata["_id"],
+                       "snapshot_id": dataset["snapshot_id"], "dataset_id": dataset["dataset_id"],
+                       "feature_schema_version": cfg.feature_schema_version, "as_of_at": context["as_of_at"],
+                       "issued_at": issued_at, "forecast_origin_date": context["forecast_origin_date"],
+                       "target_date": context["target_date"], "data_through_date": dataset["data_through_date"], **temporal,
+                       "borough": group[0], "complaint_type_group": group[1], "y_pred": float(value),
+                       "quantiles": None, "interval_reason": "no_calibrated_interval", "quality_status": "admitted",
+                       "fallback_reason": fallback_reason, "purpose": context["purpose"]}
+                lease.commit("forecasts", key, row)
+                rows.append(row)
+            # A long write cannot publish a run which crossed into its target day.
+            ensure_future(context)
+            if self.db.forecasts.count_documents({"forecast_run_id": run_id}) != len(cfg.groups):
+                raise ModelingError("Incomplete publication")
+            values = {"dataset_id": dataset["dataset_id"], "input_manifest_ids": [dataset["_id"]],
+                      "model_id": metadata["_id"], "artifact_refs": metadata["artifact"],
+                      "selection_run_id": metadata["selection_run_id"], "selected_model": selection["selected_model"],
+                      "selection_reason": selection["selection_reason"], "forecast_rows": len(rows),
+                      "data_through_date": dataset["data_through_date"], **temporal}
+            result = {"_id": run_id, "run_id": run_id, "status": "completed", "parameters": parameters,
+                      "issued_at": issued_at, "completed_at": utcnow(), "target_date": context["target_date"],
+                      "purpose": context["purpose"], "selection": selection, "manifest_values": values,
+                      "duration_seconds": time.monotonic() - started, **values}
+            if context["purpose"] == "production":
+                result["publication_deadline"] = datetime.combine(day(context["target_date"]), datetime.min.time(),
+                                                                  ZoneInfo(context["timezone"]))
+            lease.commit("prediction_results", run_id, result)
+            manifest = stage_manifest(context, attempt_id, "prediction", "completed", **values)
+            save_manifest(self.store, manifest, lease, output)
+            pd.DataFrame(rows).drop(columns=["_id"]).to_csv(directory / "forecasts.csv", index=False)
+            write_json(directory / "run_report.json", {"status": "completed", "target_date": context["target_date"],
+                       "selected_model": selection["selected_model"], "reason": selection["selection_reason"], **temporal})
+            return manifest
+
+    def train(self, panel, dataset, context, lease, directory):
+        cfg, run_id = self.cfg, context["run_id"]
+        folds, holdout = date_folds(panel, cfg)
+        reports = []
+        if folds:
+            evaluation_dates = [d for fold in folds for d in fold]
+            for name in CANDIDATES:
+                lease.check()
+                try:
+                    report = bounded(validate_candidate, (name, panel, cfg, evaluation_dates), cfg)
+                except ModelingError as exc:
+                    report = {"candidate": name, "status": "failed", "error": str(exc)}
+                records = report.pop("records", [])
+                provenance = report.pop("oof_provenance", [])
+                report_id = digest([run_id, name])
+                # Detailed rows and inner provenance stay out of run documents.
+                write_json(directory / (name + "_validation.json"), {"predictions": records, "oof_provenance": provenance})
+                lease.commit("model_runs", report_id, {**report, "run_id": run_id,
+                             "artifact": str(directory / (name + "_validation.json"))})
+                reports.append(report)
+            selection = MultivariateAdjustedEngine(cfg).select(reports)
+            winner = selection["selected_model"]
+            try:
+                holdout_result = bounded(validate_candidate, (winner, panel, cfg, holdout), cfg)
+                holdout_result.pop("records", None)
+                holdout_result.pop("oof_provenance", None)
+            except ModelingError as exc:
+                # Holdout is reporting only; never switch to a better scoring
+                # holdout candidate. A failed chosen family blocks publication.
+                raise ModelingError("Chosen model failed final holdout: " + str(exc)) from exc
+        else:
+            winner = "seasonal_naive"
+            selection = {"selected_model": winner, "selection_reason": "insufficient_history_for_full_validation",
+                         "fallback_reason": "short_history", "primary_metric": "MAE",
+                         "aggregation_method": "equal_weight_required_group_day_rows", "tie_break_rule": list(CANDIDATES),
+                         "minimal_gain": cfg.min_baseline_gain, "holdout_used_for_selection": False,
+                         "baseline": winner, "improvement_over_baseline": None}
+            holdout_result = {"status": "not_applicable", "reason": "short_history"}
+            reports = [{"candidate": name, "status": "not_evaluated", "reason": "short_history"} for name in CANDIDATES]
+        model = bounded(fit_model, (winner, panel, cfg), cfg)
+        model.predict(panel, context["target_date"], dataset["data_through_date"])
+        model_id = digest([run_id, dataset["dataset_id"], cfg.hash])
+        artifact = save_model(model, model_id, cfg)
+        metadata = {"_id": model_id, "status": "completed", "config_hash": cfg.hash,
+                    "dataset_id": dataset["dataset_id"], "snapshot_id": dataset["snapshot_id"], "artifact": artifact,
+                    "selection_run_id": run_id, "selection_date": utcnow(), "trained_at": utcnow(),
+                    "trained_from": panel.date.min(), "trained_through": panel.date.max(), "selection": selection,
+                    "folds": folds, "holdout_dates": holdout, "holdout_result": holdout_result,
+                    "validation_mode": "retrospective_reconstructed", "availability_lag_days": cfg.maturity_days,
+                    "refit_days": cfg.refit_days, "seed": cfg.seed, "git_commit": context["git_commit"],
+                    "family_fallbacks": getattr(model, "failures", [])}
+        econ = getattr(model, "base", model)
+        members = getattr(econ, "models", None)
+        metadata["composition"] = [{"borough": g[0], "complaint_type_group": g[1],
+                                    "component": "seasonal_naive" if members is not None and members.get(g) is None else winner}
+                                   for g in cfg.groups]
+        # Serialize roundtrip is checked on the actual target before publishing.
+        restored = load_model(metadata, cfg)
+        if not np.allclose(model.predict(panel, context["target_date"], dataset["data_through_date"]),
+                           restored.predict(panel, context["target_date"], dataset["data_through_date"]), rtol=1e-7, atol=1e-7):
+            raise ModelingError("Model serialization changed forecasts")
+        lease.commit("models", model_id, metadata)
+        diagnostics = []
+        for (area, cat), series in panel.groupby(["borough", "complaint_type_group"], sort=True):
+            diagnostics.append({"borough": area, "complaint_type_group": cat,
+                                "stationarity": QuantDiagnostics.run_stationarity_tests(series.request_count),
+                                "stability": StabilityManager().diagnose(series.request_count)})
+        write_json(directory / "diagnostics.json", diagnostics)
+        for row in diagnostics:
+            lease.commit("diagnostics", digest([run_id, row["borough"], row["complaint_type_group"]]), {**row, "run_id": run_id})
+        write_json(directory / "model_comparison.json", reports)
+        if not folds:
+            for report in reports:
+                lease.commit("model_runs", digest([run_id, report["candidate"]]), {**report, "run_id": run_id})
+        pd.DataFrame([{**{k: v for k, v in r.items() if k in ("candidate", "status", "error", "duration_seconds")},
+                       **r.get("metrics", {})} for r in reports]).to_csv(directory / "model_comparison.csv", index=False)
+        write_json(directory / "selection_report.json", {**selection, "selection_run_id": run_id, "reused": False,
+                   "validation_mode": "retrospective_reconstructed", "folds": folds, "holdout": holdout_result})
+        return model, metadata
