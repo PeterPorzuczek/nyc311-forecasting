@@ -21,7 +21,7 @@ def get_results(db, run_id=None, offset=0, limit=20):
     runs = list(db.prediction_results.find(query, {"manifest_values": 0, "parameters": 0}).sort(
         [("issued_at", -1), ("_id", 1)]).skip(offset).limit(limit))
     for run in runs:
-        run["forecasts"] = list(db.forecasts.find({"forecast_run_id": run["run_id"]}).sort(
+        run["forecasts"] = list(db.forecasts.find({"forecast_run_id": run["run_id"]}, {"expected_count": 0}).sort(
             [("borough", 1), ("complaint_type_group", 1)]).limit(250))
         for forecast in run["forecasts"]:
             evaluation = db.forecast_evaluations.find_one({"forecast_id": forecast["_id"]}, sort=[("evaluated_at", -1)])

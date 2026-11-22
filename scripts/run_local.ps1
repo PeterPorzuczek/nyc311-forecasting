@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory = $true)][string]$RunId,
     [Parameter(Mandatory = $true)][string]$StartDate,
     [Parameter(Mandatory = $true)][string]$EndDate,
-    [string]$Config = 'config/local_bootstrap.json',
+    [string]$Config = 'config/local_six_months.json',
     [switch]$Resume
 )
 $ErrorActionPreference = 'Stop'

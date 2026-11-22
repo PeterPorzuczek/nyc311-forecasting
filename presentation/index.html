@@ -1,30 +1,32 @@
 <!doctype html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NYC 311 — prognozy zgłoszeń</title>
+<title>NYC 311 â€” prognozy zgÅ‚oszeÅ„</title>
 <style>
 body{font:16px system-ui,sans-serif;background:#f4f5f7;color:#172437;margin:0;padding:32px}main{max-width:1100px;margin:auto}
 h1{font-size:34px;margin-bottom:8px}p{color:#526174}button,input,select{font:inherit;padding:10px;border:1px solid #b9c4d0;border-radius:6px;background:white}
 button{cursor:pointer}nav{display:flex;gap:10px;flex-wrap:wrap;margin:25px 0}article{background:white;padding:24px;border-radius:12px;margin:16px 0}
 table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:12px 8px;border-bottom:1px solid #e4e8ed}
 td.num{text-align:right;font-variant-numeric:tabular-nums}.meta{display:flex;gap:30px;flex-wrap:wrap}.muted{color:#66758a}.error{color:#a92121}
-</style></head><body><main><p>NYC OPEN DATA · DAILY FORECAST</p><h1>Zgłoszenia NYC 311</h1>
-<p>Liczba spraw według dnia utworzenia · lokalne dni America/New_York</p>
-<nav><input id="run" placeholder="Identyfikator przebiegu" aria-label="Identyfikator przebiegu"><button id="search">Szukaj</button><button id="previous">Poprzednie</button><button id="next">Następne</button></nav>
+</style></head><body><main><p>NYC OPEN DATA Â· DAILY FORECAST</p><h1>ZgÅ‚oszenia NYC 311</h1>
+<p>Liczba spraw wedÅ‚ug dnia utworzenia Â· lokalne dni America/New_York</p>
+<nav><input id="run" placeholder="Identyfikator przebiegu" aria-label="Identyfikator przebiegu"><button id="search">Szukaj</button><button id="previous">Poprzednie</button><button id="next">NastÄ™pne</button></nav>
 <p id="status" role="status"></p><section id="results"></section></main>
 <script>
 let offset=0; const limit=10;
 const el=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n};
-const fmt=n=>n==null?'—':Number(n).toLocaleString('pl-PL',{maximumFractionDigits:2});
-async function load(){const root=document.querySelector('#results'),status=document.querySelector('#status');root.replaceChildren();status.textContent='Wczytywanie…';
+const fmt=n=>n==null?'â€”':Number(n).toLocaleString('pl-PL',{maximumFractionDigits:2});
+const count=n=>n==null?'—':Number(n).toLocaleString('pl-PL',{maximumFractionDigits:0});
+async function load(){const root=document.querySelector('#results'),status=document.querySelector('#status');root.replaceChildren();status.textContent='Wczytywanieâ€¦';
 try{const q=new URLSearchParams({offset,limit});const id=document.querySelector('#run').value.trim();if(id)q.set('run_id',id);
-const response=await fetch('/api/prediction-results?'+q);if(!response.ok)throw Error('Nie można pobrać wyników');const runs=await response.json();
-status.textContent=runs.length?`Przebiegi ${offset+1}–${offset+runs.length}`:'Brak ukończonych prognoz.';
-for(const run of runs){const card=el('article','');card.append(el('h2',`Dzień prognozy: ${run.target_date}`),el('p',`Run: ${run.run_id} · ${run.purpose}`));
-const selection=run.selection||{};card.append(el('p',`Model: ${selection.selected_model||'—'} · Powód: ${selection.selection_reason||'—'}`));
-card.append(el('p',`MAE baseline: ${fmt(selection.baseline_mae)} · Zysk w walidacji: ${selection.improvement_over_baseline==null?'—':fmt(100*selection.improvement_over_baseline)+'%'}`));
-card.append(el('p',`Dane do: ${run.data_through_date} · Horyzont od danych: ${run.effective_horizon_days} dni · Publikacja: ${new Date(run.issued_at).toLocaleString('pl-PL',{timeZone:'America/New_York'})} (Nowy Jork)`,'muted'));
-const table=el('table',''),head=el('tr','');for(const label of ['Borough','Kategoria','Prognoza zgłoszeń','Dojrzała liczba rzeczywista'])head.append(el('th',label));table.append(head);
-for(const f of run.forecasts){const tr=el('tr','');tr.append(el('td',f.borough),el('td',f.complaint_type_group),el('td',fmt(f.y_pred),'num'),el('td',fmt(f.y_true),'num'));table.append(tr)}card.append(table);root.append(card)}
+const response=await fetch('/api/prediction-results?'+q);if(!response.ok)throw Error('Nie moÅ¼na pobraÄ‡ wynikÃ³w');const runs=await response.json();
+status.textContent=runs.length?`Przebiegi ${offset+1}â€“${offset+runs.length}`:'Brak ukoÅ„czonych prognoz.';
+for(const run of runs){const card=el('article','');card.append(el('h2',`DzieÅ„ prognozy: ${run.target_date}`),el('p',`Run: ${run.run_id} Â· ${run.purpose}`));
+card.append(el('h3',`Łącznie: ${count(run.forecast_total)} zgłoszeń`));
+const selection=run.selection||{};card.append(el('p',`Model: ${selection.selected_model||'â€”'} Â· PowÃ³d: ${selection.selection_reason||'â€”'}`));
+card.append(el('p',`MAE baseline: ${fmt(selection.baseline_mae)} Â· Zysk w walidacji: ${selection.improvement_over_baseline==null?'â€”':fmt(100*selection.improvement_over_baseline)+'%'}`));
+card.append(el('p',`Dane do: ${run.data_through_date} Â· Horyzont od danych: ${run.effective_horizon_days} dni Â· Publikacja: ${new Date(run.issued_at).toLocaleString('pl-PL',{timeZone:'America/New_York'})} (Nowy Jork)`,'muted'));
+const table=el('table',''),head=el('tr','');for(const label of ['Borough','Kategoria','Prognoza zgÅ‚oszeÅ„','DojrzaÅ‚a liczba rzeczywista'])head.append(el('th',label));table.append(head);
+for(const f of run.forecasts){const tr=el('tr','');tr.append(el('td',f.borough),el('td',f.complaint_type_group),el('td',count(f.y_pred),'num'),el('td',count(f.y_true),'num'));table.append(tr)}card.append(table);root.append(card)}
 }catch(e){status.textContent=e.message;status.className='error'}}
 document.querySelector('#search').onclick=()=>{offset=0;load()};document.querySelector('#previous').onclick=()=>{offset=Math.max(0,offset-limit);load()};document.querySelector('#next').onclick=()=>{offset+=limit;load()};load();
 </script></body></html>

@@ -1,9 +1,5 @@
 """Structured quality/model diagnostics; undefined tests remain undefined."""
-import warnings
-
 import numpy as np
-from statsmodels.stats.diagnostic import acorr_ljungbox
-from statsmodels.tsa.stattools import adfuller, kpss
 
 
 def metrics(actual, predicted):
@@ -21,22 +17,11 @@ def metrics(actual, predicted):
 
 class QuantDiagnostics:
     @staticmethod
-    def run_stationarity_tests(series):
+    def describe_counts(series):
         y = np.asarray(series, dtype=float)
-        y = y[np.isfinite(y)]
-        if len(y) < 21 or np.ptp(y) == 0:
-            return {"status": "not_applicable", "reason": "short_or_constant_series", "adf_p": None, "kpss_p": None}
-        try:
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore")
-                return {"status": "ok", "adf_p": float(adfuller(y, maxlag=min(7, len(y) // 2 - 2), autolag="AIC")[1]),
-                        "kpss_p": float(kpss(y, regression="c", nlags="auto")[1]), "n": len(y)}
-        except (ValueError, np.linalg.LinAlgError) as exc:
-            return {"status": "not_applicable", "reason": type(exc).__name__, "adf_p": None, "kpss_p": None}
-
-    @staticmethod
-    def residuals(values):
-        y = np.asarray(values, dtype=float)
-        if len(y) < 21 or not np.isfinite(y).all() or np.ptp(y) == 0:
-            return {"status": "not_applicable", "reason": "short_constant_or_invalid_residuals"}
-        return {"status": "ok", "ljung_box_lag7_p": float(acorr_ljungbox(y, lags=[7], return_df=True).lb_pvalue.iloc[0])}
+        valid = y[np.isfinite(y)]
+        return {"n": len(valid), "missing": int(len(y)-len(valid)),
+                "zero_days": int((valid == 0).sum()),
+                "mean": float(valid.mean()) if len(valid) else None,
+                "std": float(valid.std()) if len(valid) else None,
+                "max": float(valid.max()) if len(valid) else None}

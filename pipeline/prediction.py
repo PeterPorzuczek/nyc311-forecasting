@@ -14,16 +14,17 @@ import pandas as pd
 from analytics.diagnostics import QuantDiagnostics
 from analytics.stability import StabilityManager
 from models.budget import bounded, fit_model
-from models.multivariate_adjusted import MultivariateAdjustedEngine
+from models.selection import ModelSelector
+from models.output import ROUNDING_POLICY, integer_counts
 from models.validation import CANDIDATES, date_folds, validate_candidate
 from pipeline.common import (ConfigError, ModelingError, QualityError, artifact_dir, day,
-                             digest, ensure_future, horizons, utcnow, write_json)
+                             digest, ensure_future, git_commit, horizons, log, utcnow, write_json)
 from pipeline.manifests import export_manifest, save_manifest, stage_manifest
 from transform.dataset_builder import DatasetBuilder
 
 
 def library_versions():
-    return {name: importlib.metadata.version(name) for name in ("numpy", "pandas", "statsmodels", "xgboost", "scikit-learn", "pymongo")}
+    return {name: importlib.metadata.version(name) for name in ("numpy", "pandas", "catboost", "pymongo")}
 
 
 def save_model(model, model_id, cfg):
@@ -128,19 +129,21 @@ class Predictor:
             predictions = model.predict(panel, context["target_date"], dataset["data_through_date"])
             if len(predictions) != len(cfg.groups) or not np.isfinite(predictions).all() or (predictions < 0).any():
                 raise ModelingError("Invalid forecast values or group coverage")
+            expected = predictions
+            predictions = integer_counts(expected)
             issued_at = utcnow()
             ensure_future(context, issued_at)
             rows = []
             selection = metadata["selection"]
             fallback_reason = selection.get("fallback_reason")
-            for group, value in zip(cfg.groups, predictions, strict=True):
+            for group, value, mean in zip(cfg.groups, predictions, expected, strict=True):
                 key = digest([run_id, context["target_date"], *group])
                 row = {"_id": key, "forecast_run_id": run_id, "model_id": metadata["_id"],
                        "snapshot_id": dataset["snapshot_id"], "dataset_id": dataset["dataset_id"],
                        "feature_schema_version": cfg.feature_schema_version, "as_of_at": context["as_of_at"],
                        "issued_at": issued_at, "forecast_origin_date": context["forecast_origin_date"],
                        "target_date": context["target_date"], "data_through_date": dataset["data_through_date"], **temporal,
-                       "borough": group[0], "complaint_type_group": group[1], "y_pred": float(value),
+                       "borough": group[0], "complaint_type_group": group[1], "y_pred": int(value), "expected_count": float(mean), "rounding_policy": ROUNDING_POLICY,
                        "quantiles": None, "interval_reason": "no_calibrated_interval", "quality_status": "admitted",
                        "fallback_reason": fallback_reason, "purpose": context["purpose"]}
                 lease.commit("forecasts", key, row)
@@ -152,7 +155,8 @@ class Predictor:
             values = {"dataset_id": dataset["dataset_id"], "input_manifest_ids": [dataset["_id"]],
                       "model_id": metadata["_id"], "artifact_refs": metadata["artifact"],
                       "selection_run_id": metadata["selection_run_id"], "selected_model": selection["selected_model"],
-                      "selection_reason": selection["selection_reason"], "forecast_rows": len(rows),
+                      "selection_reason": selection["selection_reason"], "forecast_rows": len(rows), "rounding_policy": ROUNDING_POLICY,
+                      "forecast_total": sum(r["y_pred"] for r in rows),
                       "data_through_date": dataset["data_through_date"], **temporal}
             result = {"_id": run_id, "run_id": run_id, "status": "completed", "parameters": parameters,
                       "issued_at": issued_at, "completed_at": utcnow(), "target_date": context["target_date"],
@@ -164,7 +168,7 @@ class Predictor:
             lease.commit("prediction_results", run_id, result)
             manifest = stage_manifest(context, attempt_id, "prediction", "completed", **values)
             save_manifest(self.store, manifest, lease, output)
-            pd.DataFrame(rows).drop(columns=["_id"]).to_csv(directory / "forecasts.csv", index=False)
+            pd.DataFrame(rows).drop(columns=["_id", "expected_count"]).to_csv(directory / "forecasts.csv", index=False)
             write_json(directory / "run_report.json", {"status": "completed", "target_date": context["target_date"],
                        "selected_model": selection["selected_model"], "reason": selection["selection_reason"], **temporal})
             return manifest
@@ -177,6 +181,7 @@ class Predictor:
             evaluation_dates = [d for fold in folds for d in fold]
             for name in CANDIDATES:
                 lease.check()
+                log("candidate_started", run_id, stage="prediction", candidate=name)
                 try:
                     report = bounded(validate_candidate, (name, panel, cfg, evaluation_dates), cfg)
                 except ModelingError as exc:
@@ -189,11 +194,13 @@ class Predictor:
                 lease.commit("model_runs", report_id, {**report, "run_id": run_id,
                              "artifact": str(directory / (name + "_validation.json"))})
                 reports.append(report)
-            selection = MultivariateAdjustedEngine(cfg).select(reports)
+                log("candidate_completed", run_id, stage="prediction", candidate=name, status=report["status"], metrics=report.get("metrics"))
+            selection = ModelSelector(cfg).select(reports)
             winner = selection["selected_model"]
             try:
                 holdout_result = bounded(validate_candidate, (winner, panel, cfg, holdout), cfg)
-                holdout_result.pop("records", None)
+                holdout_records = holdout_result.pop("records", [])
+                write_json(directory / "holdout_predictions.json", holdout_records)
                 holdout_result.pop("oof_provenance", None)
             except ModelingError as exc:
                 # Holdout is reporting only; never switch to a better scoring
@@ -218,13 +225,11 @@ class Predictor:
                     "trained_from": panel.date.min(), "trained_through": panel.date.max(), "selection": selection,
                     "folds": folds, "holdout_dates": holdout, "holdout_result": holdout_result,
                     "validation_mode": "retrospective_reconstructed", "availability_lag_days": cfg.maturity_days,
-                    "refit_days": cfg.refit_days, "seed": cfg.seed, "git_commit": context["git_commit"],
+                    "refit_days": cfg.refit_days, "seed": cfg.seed, "git_commit": git_commit(), "ingestion_git_commit": context["git_commit"],
+                    "rounding_policy": ROUNDING_POLICY, "training_rows": getattr(model, "training_rows", None),
+                    "feature_importance": getattr(model, "feature_importance", {}),
                     "family_fallbacks": getattr(model, "failures", [])}
-        econ = getattr(model, "base", model)
-        members = getattr(econ, "models", None)
-        metadata["composition"] = [{"borough": g[0], "complaint_type_group": g[1],
-                                    "component": "seasonal_naive" if members is not None and members.get(g) is None else winner}
-                                   for g in cfg.groups]
+        metadata["composition"] = {"scope": "global_panel", "component": winner, "groups": len(cfg.groups)}
         # Serialize roundtrip is checked on the actual target before publishing.
         restored = load_model(metadata, cfg)
         if not np.allclose(model.predict(panel, context["target_date"], dataset["data_through_date"]),
@@ -234,7 +239,7 @@ class Predictor:
         diagnostics = []
         for (area, cat), series in panel.groupby(["borough", "complaint_type_group"], sort=True):
             diagnostics.append({"borough": area, "complaint_type_group": cat,
-                                "stationarity": QuantDiagnostics.run_stationarity_tests(series.request_count),
+                                "counts": QuantDiagnostics.describe_counts(series.request_count),
                                 "stability": StabilityManager().diagnose(series.request_count)})
         write_json(directory / "diagnostics.json", diagnostics)
         for row in diagnostics:

@@ -121,7 +121,8 @@ def test_full_native_cli_smoke(mongo, config, tmp_path):
         assert len(forecasts) == len(config.groups)
         assert {f["target_date"] for f in forecasts} == {(origin + timedelta(days=1)).isoformat()}
         assert all(f["effective_horizon_days"] == 3 for f in forecasts)
-        assert mongo.db.model_runs.count_documents({"run_id": "smoke"}) == 6
+        assert all(isinstance(f["y_pred"], int) and f["y_pred"] >= 0 for f in forecasts)
+        assert mongo.db.model_runs.count_documents({"run_id": "smoke"}) == 3
         assert mongo.db.diagnostics.count_documents({"run_id": "smoke"}) == len(config.groups)
         for command in commands:
             result = subprocess.run([sys.executable, *command, "--resume"], cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
