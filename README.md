@@ -8,6 +8,16 @@ to liczba **różnych unique_key według lokalnego created_date**, na dzień × 
 Uruchomienie jest natywne: Python w venv, trwała usługa MongoDB standalone,
 zwykły agent Jenkins. CPU, bez wymagania GPU, chmury czy kontenerów.
 
+## Lokalny przebieg na rzeczywistych danych
+
+Projekt znajduje się w `nyc311-forecasting`, z nową historią Git.
+MongoDB: `localhost:27017`, baza **nyc311_forecasting**.
+Wykonany przebieg: **627 734 zgłoszenia, 36 prognoz na 23.11.2026, wybrany ARIMAX**.
+[Wyniki i porównanie modeli](docs/real_run.md). Gotowe polecenia i skrypt całego przebiegu: [uruchomienie lokalne](docs/local_run.md).
+Konfiguracja `config/local_bootstrap.json` dopuszcza pierwszy pełny odczyt
+56 dni danych, z jawną polityką dojrzałości i skróconymi oknami walidacji.
+Konfiguracja domyślna jest przeznaczona dla dłuższej, potwierdzonej historii.
+
 ## Zweryfikowane środowisko i przygotowanie hosta — jednorazowo
 
 Wykonane testy: **Windows, CPython 3.12.3, MongoDB standalone 8.2.6**.
@@ -253,7 +263,8 @@ API nie daje transakcyjnego snapshotu; overlap i reconciliation ograniczają
 skutki rewizji, nie gwarantują poznania wszystkich pośrednich zmian. Pełny historyczny
 import NYC może być kosztowny: journal preferuje prostą odtwarzalność standalone,
 a snapshot kopiuje referencje do wersji z ograniczonego okna. Nie przeprowadzono
-benchmarku pełnej wieloletniej bazy ani oceny skuteczności na prawdziwych danych.
+benchmarku pełnej wieloletniej bazy. Lokalną ocenę na 56 dniach rzeczywistych
+danych opisuje [raport przebiegu](docs/real_run.md).
 Brak skalibrowanych przedziałów predykcji. Dokładny point-in-time backtest
 jest poza tą wersją; raporty uczciwie oznaczają rekonstrukcję retrospektywną.
 

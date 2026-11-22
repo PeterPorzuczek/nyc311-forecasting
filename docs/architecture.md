@@ -70,6 +70,13 @@ Wszystkie zapisy ingestion, coverage i checkpointów przechodzą przez ten sam
 lease `ingestion`, niezależnie od Jenkins joba i CLI. Mongo ma w=1,j=true;
 nie są używane transakcje wielodokumentowe.
 
+Import zapisuje paczki do `write_batch_size=250` rekordów pod jedną autoryzacją
+journal (maksymalnie 12 MB BSON). Każda pozycja ma własne operation_id
+`batch_id:index`. Bulk write zachowuje historię przed stanem bieżącym oraz CAS
+write_sequence. Replay częściowej paczki sprawdza każdą kolizję klucza; odrzuca
+wszystkie błędy inne niż potwierdzony zapis tej samej lub nowszej sekwencji.
+Powtórzony klucz w jednej paczce jest obsługiwany kolejno, aby zachować A→B→A.
+
 1. Dokument operacji z pełnym docelowym payloadem trafia do `journal` (prepared).
 2. Atomowy CAS w `pipeline_locks` sprawdza owner, fence i niewygasły lease;
    dołącza jeden `pending` operation_id oraz zwiększa sequence. To autoryzacja.
