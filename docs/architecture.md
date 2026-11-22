@@ -53,7 +53,8 @@ pełne zastąpienie dokumentu; pola techniczne :* nie zmieniają hasha biznesowe
 Snapshot kopiuje ograniczone okno referencji unique_key+revision i pochodnych,
 nie wczytuje całej surowej bazy do DataFrame. Niedokończona kopia ma oddzielną
 generację i nie jest publikowana. Agregacja Mongo sprawdza zachowanie liczności.
-Pochodne mają dataset_id i nie nadpisują poprzedniego snapshotu.
+Pochodne mają dataset_id i nie nadpisują poprzedniego snapshotu. Agregaty oraz
+cechy zapisujemy w ograniczonych paczkach przez ten sam sprawdzony journal.
 
 ## Jeden wspólny model
 

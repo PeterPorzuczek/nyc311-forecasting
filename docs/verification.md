@@ -1,7 +1,7 @@
 # Weryfikacja CatBoost — 2026-11-22
 
 Windows, CPython 3.12.3, CatBoost 1.2.10, MongoDB standalone 8.2.6.
-Pełny pytest po zmianach: **57 passed, 0 failed, 0 errors, 0 skipped**, 105,03 s.
+Pełny pytest po zmianach: **58 passed, 0 failed, 0 errors, 0 skipped**, 100,30 s.
 Raport: artifacts/catboost-full-junit.xml; log: artifacts/catboost-full-tests.log.
 Ruff i pip check przeszły bez błędów. Mapa scenariuszy: acceptance.md.
 
@@ -17,3 +17,6 @@ na Jenkinsie ani Linux. Walidacja nie odtwarza historycznych snapshotów wiedzy.
 Dodatkowy test stałych poziomów 100 i 3000 sprawdza zgodność skali oraz odporność
 cech na dodatkowy dzień opóźnienia danych. Usunięto krótkie opóźnienia względem
 target; ostatnie dni są liczone względem rzeczywistego cutoff.
+
+Zapis paczkami danych pochodnych ma osobny test przerwania po częściowej publikacji
+cech i ponowienia bez duplikacji. Zbiór nie jest publikowany przed kompletem zapisów.

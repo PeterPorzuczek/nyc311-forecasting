@@ -88,3 +88,31 @@ def test_incomplete_ingestion_cannot_feed_transform(mongo, config):
     mongo.db.manifests.insert_one({"_id": "partial:ingestion", "stage": "ingestion", "status": "partial"})
     with pytest.raises(ConfigError, match="incomplete"):
         input_manifest(mongo, "partial:ingestion", "ingestion", "partial", config.hash)
+
+
+@pytest.mark.integration
+def test_dataset_bulk_recovers_after_partial_feature_publication(mongo, config, monkeypatch):
+    from load.mongo_client import MongoLease
+    from transform.dataset_builder import DatasetBuilder
+    config.write_batch_size = 3
+    ingestion = Ingestor(mongo, config, FixtureAPI([], config.page_size)).run(
+        "dataset-batch", "one", "backfill", "2026-11-01", "2026-11-03", purpose="backtest")
+    original = MongoLease.commit_batch
+    failed = False
+
+    def fail_once(self, mutations, fail_at=None):
+        nonlocal failed
+        if mutations[0]["collection"] == "features" and not failed:
+            failed = True
+            return original(self, mutations, fail_at="current")
+        return original(self, mutations, fail_at)
+
+    monkeypatch.setattr(MongoLease, "commit_batch", fail_once)
+    with pytest.raises(RuntimeError, match="Injected"):
+        DatasetBuilder(mongo, config).build(ingestion, "one")
+    assert mongo.db.features.count_documents({}) == 3
+    manifest = DatasetBuilder(mongo, config).build(ingestion, "two", resume=True)
+    assert manifest["status"] == "completed"
+    assert mongo.db.features.count_documents({}) == 6
+    assert mongo.db.daily_counts.count_documents({}) == 6
+    assert DatasetBuilder(mongo, config).load_panel(manifest["dataset_id"]).request_count.sum() == 0
