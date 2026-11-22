@@ -1,0 +1,14 @@
+.venv
+.env
+.idea
+__pycache__
+dump
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+artifacts/
+*.pickle
+*.ubj
+.env
+!*.example

@@ -1,0 +1,149 @@
+import json
+import os
+import shutil
+import subprocess
+import sys
+from dataclasses import asdict
+from datetime import timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from pipeline.common import ConfigError, QualityError, ROOT, utcnow
+from pipeline.ingestion import Ingestor
+from tests.conftest import safe_test_database
+from tests.fixtures import FixtureAPI, FixtureServer
+from tests.test_api import row
+
+
+def test_test_database_guard(monkeypatch):
+    for name in ("nyc311_forecasting", "test", "nyc311_test_x", "nyc311_test_a/b"):
+        with pytest.raises(ValueError):
+            safe_test_database(name)
+    monkeypatch.setenv("MONGO_DB_NAME", "nyc311_test_application")
+    with pytest.raises(ValueError):
+        safe_test_database("nyc311_test_application")
+
+
+def test_cli_dates_mongo_failure_dry_run(tmp_path):
+    env = {**os.environ, "MONGO_URI": "mongodb://127.0.0.1:1", "RUN_ARTIFACT_DIR": str(tmp_path / "runs")}
+    config = tmp_path / "settings.json"
+    config.write_text(json.dumps({"mongo_timeout_ms": 100}), encoding="utf-8")
+    for script, args, expected in [
+        ("main_fetch_period.py", ["--start-date", "bad"], 2),
+        ("main_fetch_period.py", ["--start-date", "2026-11-02", "--end-date", "2026-11-01"], 2),
+        ("main_fetch.py", [], 3),
+        ("main_fetch.py", ["--dry-run"], 0),
+    ]:
+        completed = subprocess.run([sys.executable, str(ROOT / script), "--run-id", "cli-test", "--config", str(config), *args],
+                                   env=env, capture_output=True, text=True)
+        assert completed.returncode == expected, completed.stdout + completed.stderr
+
+
+@pytest.mark.integration
+def test_daily_requires_bootstrap_and_resume_parameter_match(mongo, config):
+    with pytest.raises(ConfigError, match="bootstrap"):
+        Ingestor(mongo, config, FixtureAPI([])).run("no-state", "a", "daily")
+    Ingestor(mongo, config, FixtureAPI([])).run("seed", "a", "backfill", "2026-11-01", "2026-11-01", purpose="backtest")
+    with pytest.raises(ConfigError, match="differs"):
+        Ingestor(mongo, config, FixtureAPI([])).run("seed", "b", "backfill", "2026-11-02", resume=True, purpose="backtest")
+
+
+@pytest.mark.integration
+def test_partial_ingestion_checkpoint_resume(mongo, config):
+    config.daily_page_budget = 1
+    api = FixtureAPI([row("1"), row("2"), row("3")], config.page_size)
+    with pytest.raises(QualityError, match="Partial"):
+        Ingestor(mongo, config, api).run("limited", "a", "daily", start="2026-11-01", end="2026-11-01", purpose="backtest")
+    cp = mongo.db.checkpoints.find_one({"run_id": "limited"})
+    assert cp["state"] == "running" and cp["cursor"][1] == "2"
+    assert mongo.db.manifests.find_one({"_id": "limited:ingestion"})["status"] == "partial"
+    manifest = Ingestor(mongo, config, api).run("limited", "b", "daily", resume=True, purpose="backtest")
+    assert manifest["status"] == "completed"
+    assert mongo.db.raw_current.count_documents({}) == 3
+    assert mongo.db.raw_history.count_documents({}) == 3
+
+
+@pytest.mark.integration
+def test_update_stream_budget_and_older_closed(mongo, config):
+    config.update_mode = "enabled"
+    api = FixtureAPI([row("1", status="Closed")], config.page_size, updates=True)
+    Ingestor(mongo, config, api).run("seed", "a", "backfill", "2026-11-01", "2026-11-01", purpose="backtest")
+    config.daily_page_budget = 2
+    config.lookback_days = 1
+    # Three older records updated together; one page will remain after daily's
+    # created range consumes its page. No timestamp tie may be skipped.
+    updated = (utcnow() - timedelta(seconds=1)).isoformat()
+    api.rows = [{**row(str(i), status="Closed", descriptor="changed"), ":updated_at": updated} for i in (1, 2, 3)]
+    with pytest.raises(QualityError):
+        Ingestor(mongo, config, api).run("changes", "b", "daily", start="2026-11-02", end="2026-11-02", purpose="backtest")
+    state = mongo.db.ingestion_state.find_one({"_id": "updated"})
+    assert not state["complete"] and state["cursor"][1] == "2"
+    try:
+        Ingestor(mongo, config, api).run("changes", "c", "daily", resume=True, purpose="backtest")
+    except QualityError:
+        Ingestor(mongo, config, api).run("changes", "d", "daily", resume=True, purpose="backtest")
+    assert mongo.db.raw_current.find_one({"_id": "1"})["source_payload"]["descriptor"] == "changed"
+    assert mongo.db.ingestion_state.find_one({"_id": "updated"})["complete"]
+
+
+@pytest.mark.integration
+@pytest.mark.smoke
+def test_full_native_cli_smoke(mongo, config, tmp_path):
+    origin = utcnow().astimezone(ZoneInfo(config.business_timezone)).date()
+    end = origin - timedelta(days=2)
+    start = end - timedelta(days=34)
+    rows = []
+    for n in range(35):
+        d = start + timedelta(days=n)
+        for k in range(1 + n % 3):
+            rows.append(row(f"{n:03d}-{k}", d.isoformat() + "T12:00:00.000"))
+    with FixtureServer(rows) as server:
+        config.endpoint = server.url
+        settings = tmp_path / "settings.json"
+        settings.write_text(json.dumps(asdict(config)), encoding="utf-8")
+        env = {**os.environ, "MONGO_URI": os.environ["MONGO_TEST_URI"], "MONGO_DB_NAME": mongo.db.name}
+        common = ["--run-id", "smoke", "--config", str(settings)]
+        manifests = [tmp_path / f"{x}.json" for x in ("ingestion", "dataset", "prediction")]
+        commands = [
+            ["main_fetch_period.py", *common, "--start-date", str(start), "--end-date", str(end), "--output-manifest", str(manifests[0])],
+            ["main_transform.py", *common, "--input-manifest", str(manifests[0]), "--output-manifest", str(manifests[1])],
+            ["main_prediction.py", *common, "--input-manifest", str(manifests[1]), "--training-policy", "train", "--output-manifest", str(manifests[2])],
+        ]
+        logs = []
+        for command in commands:
+            result = subprocess.run([sys.executable, *command], cwd=ROOT, env=env, capture_output=True, text=True, timeout=300)
+            logs.append({"command": command, "returncode": result.returncode, "stdout": result.stdout, "stderr": result.stderr})
+            assert result.returncode == 0, result.stdout + result.stderr
+        raw_count, history_count = mongo.db.raw_current.count_documents({}), mongo.db.raw_history.count_documents({})
+        forecasts = list(mongo.db.forecasts.find({"forecast_run_id": "smoke"}))
+        assert len(forecasts) == len(config.groups)
+        assert {f["target_date"] for f in forecasts} == {(origin + timedelta(days=1)).isoformat()}
+        assert all(f["effective_horizon_days"] == 3 for f in forecasts)
+        assert mongo.db.model_runs.count_documents({"run_id": "smoke"}) == 6
+        assert mongo.db.diagnostics.count_documents({"run_id": "smoke"}) == len(config.groups)
+        for command in commands:
+            result = subprocess.run([sys.executable, *command, "--resume"], cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+            assert result.returncode == 0, result.stdout + result.stderr
+        assert mongo.db.raw_current.count_documents({}) == raw_count
+        assert mongo.db.raw_history.count_documents({}) == history_count
+        assert list(mongo.db.forecasts.find({"forecast_run_id": "smoke"})) == forecasts
+        # Workspace/venv lifecycle: artifacts and DB are independent of workspace.
+        workspace = tmp_path / "disposable_workspace"
+        workspace.mkdir()
+        subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(workspace / ".venv")], check=True)
+        shutil.rmtree(workspace)  # Exactly this fixture-owned path, no computed ancestors.
+        subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(workspace / ".venv")], check=True)
+        assert mongo.db.forecasts.count_documents({}) == len(forecasts)
+        model = mongo.db.models.find_one({"status": "completed"})
+        assert Path(model["artifact"]["path"]).is_file()
+        assert (Path(os.environ["RUN_ARTIFACT_DIR"]) / "smoke" / "prediction_manifest.json").is_file()
+        result = subprocess.run([sys.executable, "main_evaluate.py", "--forecast-run-id", "smoke", "--config", str(settings)],
+                                cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+        assert result.returncode == 0 and '"evaluated":0' in result.stdout
+        # Persist a small, sanitized execution report in the local QA artifact dir.
+        artifact = ROOT / "artifacts" / "smoke-execution.json"
+        artifact.parent.mkdir(exist_ok=True)
+        artifact.write_text(json.dumps({"steps": logs, "raw_count": raw_count, "forecast_count": len(forecasts),
+                                       "selected_model": model["selection"]["selected_model"]}, indent=2), encoding="utf-8")

@@ -1,0 +1,71 @@
+"""Whole-date folds, frozen selection and later holdout with production refits."""
+from datetime import timedelta
+import time
+
+import numpy as np
+
+from analytics.diagnostics import metrics
+from models.baselines import SeasonalBaseline
+from models.count_model import GlobalCountModel
+from models.ml_hybrid import MLHybridCorrector
+from models.multivariate import MultivariateEngine
+from pipeline.common import ModelingError, day
+
+CANDIDATES = ("seasonal_naive", "weekday_mean4", "arimax", "sarimax", "hybrid", "xgboost_poisson")
+
+
+def make_model(name, config):
+    if name in CANDIDATES[:2]:
+        return SeasonalBaseline(config, 1 if name == "seasonal_naive" else 4)
+    if name in ("arimax", "sarimax"):
+        return MultivariateEngine(config, seasonal=name == "sarimax")
+    if name == "hybrid":
+        return MLHybridCorrector(config)
+    if name == "xgboost_poisson":
+        return GlobalCountModel(config)
+    raise ModelingError("Unknown candidate")
+
+
+def date_folds(panel, config):
+    values = sorted(panel.date.unique())
+    needed = config.folds * config.fold_days + config.holdout_days
+    if len(values) < needed + config.min_train_days + config.maturity_days:
+        return [], []
+    selection = values[-needed:-config.holdout_days]
+    folds = [selection[i:i + config.fold_days] for i in range(0, len(selection), config.fold_days)]
+    return folds, values[-config.holdout_days:]
+
+
+def validate_candidate(name, panel, config, evaluation_dates):
+    started = time.monotonic()
+    records, failures, provenance = [], [], []
+    model, last_refit = None, None
+    clipped = 0
+    for target in evaluation_dates:
+        through = (day(target) - timedelta(days=config.maturity_days + 1)).isoformat()
+        training = panel[panel.date <= through]
+        if model is None or (day(target) - last_refit).days >= config.refit_days:
+            model = make_model(name, config).fit(training)
+            last_refit = day(target)
+            failures.extend(getattr(model, "failures", []))
+            provenance.extend(getattr(model, "provenance", []))
+        predictions = model.predict(training, target, through)
+        clipped += getattr(model, "clipped", 0)
+        truth = panel[panel.date == target].set_index(["borough", "complaint_type_group"])
+        for (area, cat), pred in zip(config.groups, predictions, strict=True):
+            actual = float(truth.loc[(area, cat), "request_count"])
+            if not np.isfinite(actual) or not np.isfinite(pred) or pred < 0:
+                raise ModelingError("Validation cannot omit a required group or invalid prediction")
+            records.append({"date": target, "borough": area, "complaint_type_group": cat,
+                            "y_true": actual, "y_pred": float(pred)})
+    result = metrics([r["y_true"] for r in records], [r["y_pred"] for r in records])
+    breakdown = {}
+    for field in ("borough", "complaint_type_group"):
+        breakdown[field] = {}
+        for label in sorted({r[field] for r in records}):
+            group = [r for r in records if r[field] == label]
+            breakdown[field][label] = metrics([r["y_true"] for r in group], [r["y_pred"] for r in group])
+    return {"candidate": name, "status": "ok", "metrics": result, "breakdown": breakdown,
+            "days": len(evaluation_dates), "failures": failures, "oof_provenance": provenance,
+            "clipped_predictions": clipped, "duration_seconds": time.monotonic() - started,
+            "cpu_threads": config.cpu_threads, "records": records}
