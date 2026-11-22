@@ -9,7 +9,7 @@ from pipeline.refresh import fetch_current, refresh_model
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Refresh current source data or publish a forecast from an admitted snapshot.")
     parser.add_argument("stage", choices=["fetch", "model"])
     parser.add_argument("--config", default="config/production.json")
     parser.add_argument("--run-id")

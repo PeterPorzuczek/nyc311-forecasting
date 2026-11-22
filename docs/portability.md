@@ -6,8 +6,9 @@ Skrypty przygotowania środowiska i lokalnego przebiegu są teraz w Pythonie:
 Instrukcje w README pokazują polecenia POSIX i opisują uruchomienie przez Python na Windows.
 
 Usunięto komentarze i docstringi ze źródeł, także testów. Porównanie drzew AST
-z poprzednim commitem po pominięciu docstringów potwierdziło identyczną logikę
-istniejących plików Pythona. Wyjątki lintera dotyczące importów w entrypointach
+z poprzednim commitem po pominięciu docstringów potwierdziło brak zmian obliczeń
+i reguł pipeline’u. Opis CLI zachowano jako zwykły napis zamiast `__doc__`.
+Wyjątki lintera dotyczące importów w entrypointach
 przeniesiono do `pyproject.toml`.
 
 Pełny zestaw z lokalnym MongoDB przeszedł: **72 testy**, bez pominięć, 141,65 s.
