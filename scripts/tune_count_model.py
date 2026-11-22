@@ -21,7 +21,7 @@ def main():
     cfg = load_config(ROOT / "config/local_six_months.json")
     out = ROOT / "artifacts/tuning_20261122"
     out.mkdir(parents=True, exist_ok=True)
-    if (out / "holdout_gate.json").exists():
+    if (out / "holdout_gate.json").exists() or (out / "holdout_opened.json").exists():
         raise RuntimeError("Holdout already opened; this experiment cannot be tuned again")
     source_run = "nyc311-catboost-6m-20261122"
     end = "2026-10-23"
