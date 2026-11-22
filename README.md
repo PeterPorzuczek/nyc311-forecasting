@@ -160,3 +160,11 @@ Domyślny profil produkcyjny: `config/production.json`.
 Walidacja jest rekonstrukcją retrospektywną z danych pobranych obecnie.
 Sześć miesięcy nie pokrywa pełnego cyklu rocznego. Nie ma skalibrowanych przedziałów
 ani danych pogodowych. Źródła i wyjaśnienia API: [sources.md](docs/sources.md).
+
+## Strojenie z oddzielnym holdoutem
+
+[Raport 20 prób CatBoost](docs/catboost_tuning.md) opisuje przyczyny błędu, nowe cechy,
+parametry i porównanie z baseline. Produkcyjny selektor zachowuje średnią czterotygodniową;
+profil `production.json` zawiera najlepszą zamrożoną konfigurację kandydata CatBoost
+do przyszłych porównań. MAE walidacji: baseline 38,7169, CatBoost 38,8909.
+Holdout: baseline 41,7004, CatBoost 41,3780; nie zmieniano progu selekcji po obejrzeniu holdoutu.
