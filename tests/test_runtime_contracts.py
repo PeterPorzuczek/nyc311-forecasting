@@ -16,14 +16,6 @@ def test_runtime_contracts():
         ast.parse(source)
         assert not any(word in source for word in forbidden), file
     assert not (ROOT / "MASTER_DATASET.csv").exists()
-    for file in (ROOT / "jenkins").glob("Jenkinsfile.*"):
-        source = file.read_text(encoding="utf-8")
-        assert "agent { label 'python-mongo' }" in source
-        assert "disableConcurrentBuilds()" in source
-        assert "abortPrevious" not in source
-        assert "withCredentials" in source
-        assert "junit" in source and "archiveArtifacts" in source
-        assert "sudo" not in source
 
 
 @pytest.mark.integration

@@ -126,7 +126,7 @@ Podgląd tylko do odczytu:
 prognozy. Ocena przyszłej prognozy czeka na dojrzałe etykiety; wcześniej
 `no_mature_labels` nie oznacza zerowego błędu.
 
-## Testy i Jenkins
+## Testy i automatyzacja
 
 ```powershell
 $env:MONGO_TEST_URI='mongodb://127.0.0.1:27017'
@@ -141,17 +141,21 @@ Testy tworzą i usuwają wyłącznie własne losowe bazy `nyc311_test_*`.
 Test restartu uruchamia osobny mongod z własnym portem i dbPath. Nie zatrzymuje
 aplikacyjnego MongoDB. Wyniki: [verification.md](docs/verification.md).
 
-Jenkinsfile `ci`, `backfill`, `daily` używają zwykłego agenta `python-mongo`.
-Na Linux bootstrap to `bash scripts/bootstrap.sh --test`; interpreter `.venv/bin/python`.
-Host wymaga natywnego Mongo jako usługi oraz Python 3.12; joby nie instalują usług
-ani nie wykonują sudo. Trwałe katalogi np. `/srv/nyc311/models` i `/srv/nyc311/runs`
-przygotowuje administrator. `127.0.0.1` oznacza host agenta.
+Automatyzacja i wdrożenie znajdują się wyłącznie w osobnym repozytorium
+[nyc311-forecasting-ops](https://github.com/PeterPorzuczek/nyc311-forecasting-ops).
+Aplikacja udostępnia polecenia niezależne od schedulera:
 
-Parametry jobów: RUN_ID, RESUME, START_DATE, END_DATE, FORECAST_ORIGIN_DATE,
-CONFIG_PATH, PYTHON_BIN, MONGO_DB_NAME, MODEL_ARTIFACT_DIR, RUN_ARTIFACT_DIR,
-TRAINING_POLICY. Opcjonalne credentials Secret text: MONGO_CREDENTIAL_ID
-(cały URI), SOCRATA_TOKEN_CREDENTIAL_ID. CI: MONGO_TEST_CREDENTIAL_ID i MONGOD_TEST_BIN.
-Nie wykonano wdrożenia na rzeczywistym kontrolerze Jenkins ani Linux.
+```powershell
+.\.venv\Scripts\python.exe main_refresh.py fetch --config config/production.json
+.\.venv\Scripts\python.exe main_refresh.py model --config config/production.json
+```
+
+Fetch pomija API, gdy snapshot z dzisiejszego dnia NYC obejmuje kompletne,
+dojrzałe dane do dzisiaj minus 2 dni i wersje pokrycia nie zmieniły się.
+Następnego dnia wykonuje zwykły import przyrostowy i uzgadnianie korekt.
+Model wymaga aktualnego snapshotu, zachowuje jego pochodzenie, publikuje całkowite
+liczby zgłoszeń i diagnostykę 36 grup. Ponowienie ukończonego runu jest idempotentne.
+Domyślny profil produkcyjny: `config/production.json`.
 
 Walidacja jest rekonstrukcją retrospektywną z danych pobranych obecnie.
 Sześć miesięcy nie pokrywa pełnego cyklu rocznego. Nie ma skalibrowanych przedziałów
