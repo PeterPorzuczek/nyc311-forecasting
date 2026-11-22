@@ -40,7 +40,7 @@ def test_poisson_mean_scale_categories_roundtrip_determinism(config):
     assert np.all(result < 1000) and np.all(result > 1)
     np.testing.assert_allclose(result, pickle.loads(pickle.dumps(model)).predict(panel, target, through))
     np.testing.assert_allclose(result, GlobalCountModel(config).fit(panel).predict(panel, target, through))
-    # Native categorical handling also supports labels absent during fitting.
+
     matrix.loc[0, "borough"] = "NEW_AREA"
     assert np.isfinite(model.model.predict(matrix, prediction_type="Exponent")).all()
 
@@ -98,7 +98,7 @@ def test_cutoff_windows_calendar_and_training_no_future(config):
     corrupted = panel.copy()
     corrupted.loc[corrupted.date > through, "request_count"] = 999999
     pd.testing.assert_frame_equal(features, fe.for_date(corrupted, target, through))
-    assert calendar("2026-07-03")["federal_holiday"] == 1  # observed Independence Day
+    assert calendar("2026-07-03")["federal_holiday"] == 1
     assert calendar("2026-07-02")["before_holiday"] == 1
 
 

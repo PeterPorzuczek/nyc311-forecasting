@@ -1,4 +1,3 @@
-"""Optional bounded read-only results viewer. Start separately from batch jobs."""
 import argparse
 import json
 import sys
@@ -10,8 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from load.mongo_client import MongoDBHandler  # noqa: E402
-from pipeline.common import load_config  # noqa: E402
+from load.mongo_client import MongoDBHandler
+from pipeline.common import load_config
 
 
 def get_results(db, run_id=None, offset=0, limit=20):

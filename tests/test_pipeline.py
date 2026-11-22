@@ -72,8 +72,8 @@ def test_update_stream_budget_and_older_closed(mongo, config):
     Ingestor(mongo, config, api).run("seed", "a", "backfill", "2026-11-01", "2026-11-01", purpose="backtest")
     config.daily_page_budget = 2
     config.lookback_days = 1
-    # Three older records updated together; one page will remain after daily's
-    # created range consumes its page. No timestamp tie may be skipped.
+
+
     updated = (utcnow() - timedelta(seconds=1)).isoformat()
     api.rows = [{**row(str(i), status="Closed", descriptor="changed"), ":updated_at": updated} for i in (1, 2, 3)]
     with pytest.raises(QualityError):
@@ -130,11 +130,11 @@ def test_full_native_cli_smoke(mongo, config, tmp_path):
         assert mongo.db.raw_current.count_documents({}) == raw_count
         assert mongo.db.raw_history.count_documents({}) == history_count
         assert list(mongo.db.forecasts.find({"forecast_run_id": "smoke"})) == forecasts
-        # Workspace/venv lifecycle: artifacts and DB are independent of workspace.
+
         workspace = tmp_path / "disposable_workspace"
         workspace.mkdir()
         subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(workspace / ".venv")], check=True)
-        shutil.rmtree(workspace)  # Exactly this fixture-owned path, no computed ancestors.
+        shutil.rmtree(workspace)
         subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(workspace / ".venv")], check=True)
         assert mongo.db.forecasts.count_documents({}) == len(forecasts)
         model = mongo.db.models.find_one({"status": "completed"})
@@ -143,7 +143,7 @@ def test_full_native_cli_smoke(mongo, config, tmp_path):
         result = subprocess.run([sys.executable, "main_evaluate.py", "--forecast-run-id", "smoke", "--config", str(settings)],
                                 cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
         assert result.returncode == 0 and '"evaluated":0' in result.stdout
-        # Persist a small, sanitized execution report in the local QA artifact dir.
+
         artifact = ROOT / "artifacts" / "smoke-execution.json"
         artifact.parent.mkdir(exist_ok=True)
         artifact.write_text(json.dumps({"steps": logs, "raw_count": raw_count, "forecast_count": len(forecasts),

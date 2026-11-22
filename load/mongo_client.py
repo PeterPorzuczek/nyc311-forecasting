@@ -1,9 +1,3 @@
-"""Standalone persistence: durable journal slot, lease takeover and sequence CAS.
-
-A successor finishes its predecessor's pending operation before accepting another
-one. A delayed old writer can only replay that immutable operation, never revert a
-newer document. No multi-document transactions or replica set are required.
-"""
 from __future__ import annotations
 
 import os
@@ -131,7 +125,7 @@ class MongoDBHandler:
             chunk = documents[offset:offset + self.config.write_batch_size]
             keys = [p["unique_key"] for p in chunk if isinstance(p.get("unique_key"), str)]
             if len(set(keys)) != len(keys):
-                # Multiple observations of one key must preserve every transition.
+
                 for payload in chunk:
                     result[self.observe(payload, ingestion_run_id, lease, observed)] += 1
                 continue
@@ -231,7 +225,7 @@ class MongoLease:
         op_id = op["_id"]
         self.db.journal.insert_one(op)
         self._fail(fail_at, "prepared")
-        # Drafts not attached here are never replayed or considered observations.
+
         state = self.db.pipeline_locks.find_one_and_update(
             {**self._filter(), "pending": None}, {"$set": {"pending": op_id}, "$inc": {"sequence": 1}},
             return_document=ReturnDocument.AFTER)
@@ -261,9 +255,9 @@ class MongoLease:
             {"write_sequence": {"$lt": sequence}}, {"write_sequence": {"$exists": False}}]}
         deadline = doc.get("publication_deadline") if op["collection"] == "prediction_results" and doc.get("status") == "completed" else None
         if deadline:
-            # Server-side clock predicate closes the midnight race between the
-            # Python check and the atomic completed publication. No upsert: the
-            # run must already exist in running state.
+
+
+
             result = collection.replace_one({**query, "$expr": {"$lt": ["$$NOW", deadline]}}, doc)
             current = collection.find_one({"_id": op["key"]})
             if not result.matched_count and (not current or current.get("write_sequence", -1) < sequence):
@@ -302,8 +296,8 @@ class MongoLease:
             try:
                 self.db[name].bulk_write(operations, ordered=False)
             except BulkWriteError as exc:
-                # Replay uses upsert-CAS: existing equal/newer sequences cause
-                # duplicate-key errors, which are benign only after verification.
+
+
                 if exc.details.get("writeConcernErrors"):
                     raise
                 for error in exc.details.get("writeErrors", []):

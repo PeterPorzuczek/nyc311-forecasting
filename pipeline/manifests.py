@@ -1,4 +1,3 @@
-"""Explicit lineage, immutable logical run context and durable stage manifests."""
 import json
 from datetime import timedelta
 from pathlib import Path
@@ -78,7 +77,7 @@ def input_manifest(handler, reference, expected_stage, run_id, config_hash):
 
 
 def record_failure(handler, run_id, attempt_id, stage, error, output=None):
-    """Best effort only; never replaces the original exception or a completed run."""
+
     from pipeline.common import LeaseLost, PipelineError
     if isinstance(error, LeaseLost):
         return

@@ -109,8 +109,8 @@ def test_conflict_takeover_and_delayed_writer_cas(mongo):
             mongo.observe(row(descriptor="B"), "new", new)
             with pytest.raises(LeaseLost):
                 mongo.observe(row(descriptor="C"), "old", old)
-            # Simulate an already in-flight predecessor write after the lease
-            # check: the storage-side sequence CAS rejects its stale document.
+
+
             from pymongo.errors import DuplicateKeyError
             with pytest.raises(DuplicateKeyError):
                 mongo.db.raw_current.replace_one({"_id": "1", "write_sequence": {"$lt": sequence}},

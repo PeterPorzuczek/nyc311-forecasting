@@ -1,4 +1,3 @@
-"""Whole-date folds, frozen selection and later holdout with production refits."""
 from datetime import timedelta
 import time
 

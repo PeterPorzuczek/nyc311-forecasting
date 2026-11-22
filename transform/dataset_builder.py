@@ -1,4 +1,3 @@
-"""Immutable observed snapshots and daily request-count panels (never interpolation)."""
 from collections import Counter
 from datetime import timedelta
 from uuid import uuid4
@@ -28,8 +27,8 @@ class DatasetBuilder:
     def snapshot(self, context, lease):
         if context.get("snapshot_id"):
             return context
-        # An unfinished copy has its own generation. Retry creates another one;
-        # readers only follow the single completed context pointer.
+
+
         snapshot_id = context["run_id"] + "-" + uuid4().hex
         end = context["ingestion_plan"]["end"]
         first = self.db.dataset_coverage.find_one({}, sort=[("date", 1)])
@@ -43,8 +42,8 @@ class DatasetBuilder:
             "source_payload.complaint_type": 1, "source_payload.borough": 1}).batch_size(1000):
             if not operations:
                 lease.check()
-            # Re-map from original fields, allowing an explicitly versioned new
-            # dictionary without rewriting raw business history.
+
+
             payload = row.pop("source_payload", {})
             area = str(payload.get("borough", "UNKNOWN")).upper()
             row["borough"] = area if area in self.cfg.boroughs else "UNKNOWN"
@@ -64,8 +63,8 @@ class DatasetBuilder:
             coverage["_id"] = digest([snapshot_id, coverage["date"]])
             self.db.snapshot_coverage.insert_one({**coverage, "snapshot_id": snapshot_id})
         lease.check()
-        # This clock is AFTER all input reads and after the ingestion journal is
-        # drained. The lock prevents another importer changing the source copy.
+
+
         as_of = utcnow()
         manifest = {"_id": snapshot_id, "snapshot_id": snapshot_id, "status": "completed",
                     "run_id": context["run_id"], "as_of_at": as_of, "start_date": start, "end_date": end,
@@ -106,7 +105,7 @@ class DatasetBuilder:
             excluded = 0
             rows_count = 0
             balance_hash = []
-            # Mongo groups unique snapshot identities. No raw-history DataFrame.
+
             aggregate = self.db.snapshot_rows.aggregate([
                 {"$match": {"snapshot_id": snapshot_id}},
                 {"$group": {"_id": {"date": "$created_day", "borough": "$borough", "category": "$complaint_type_group"}, "count": {"$sum": 1}}}
@@ -143,8 +142,8 @@ class DatasetBuilder:
             if not mature_days:
                 raise QualityError("No mature days: wait and reconcile (maturity requires separate observations)")
             through = max(mature_days)
-            # Never silently discard internal holes. Trailing immature days are
-            # explicit; the model's effective horizon starts at data_through.
+
+
             if list(dates(snap["start_date"], through)) != mature_days:
                 raise QualityError("Internal missing/immature days block modeling; backfill/reconcile them")
             frame = pd.DataFrame(panel)

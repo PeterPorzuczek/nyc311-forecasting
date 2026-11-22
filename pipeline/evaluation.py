@@ -1,4 +1,3 @@
-"""Append-only evaluations of immutable forecasts using mature dataset labels."""
 from analytics.diagnostics import metrics
 from pipeline.common import ConfigError, digest, utcnow
 
@@ -25,8 +24,8 @@ def evaluate(handler, forecast_run_id=None, dataset_id=None, max_runs=100):
                 if not label or label["request_count"] is None:
                     skipped += 1
                     continue
-                # Dataset identity preserves the precise label revision even when
-                # a later correction happens to return to a previous count.
+
+
                 version = digest([dataset["dataset_id"], label["request_count"]])
                 key = digest([forecast["_id"], version])
                 if not db.forecast_evaluations.find_one({"_id": key}):

@@ -1,4 +1,3 @@
-"""Owns a separate mongod with its own dbPath/port. Never controls a service."""
 import os
 import shutil
 import socket
@@ -52,7 +51,7 @@ def test_native_mongod_restart_persists_own_dbpath(tmp_path):
         pytest.fail("Separate mongod did not become ready")
 
     def stop(process, client):
-        # Only the owned port from this fixture, never the application's 27017.
+
         try:
             client.admin.command("shutdown", force=True)
         except PyMongoError:

@@ -1,4 +1,3 @@
-"""Structured quality/model diagnostics; undefined tests remain undefined."""
 import numpy as np
 
 

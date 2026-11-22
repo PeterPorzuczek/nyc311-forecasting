@@ -1,4 +1,3 @@
-"""Auditable, predeclared count-model trials on development dates only."""
 from dataclasses import asdict, replace
 from datetime import timedelta
 import time
@@ -12,7 +11,7 @@ from pipeline.common import ModelingError, day
 
 
 def trial_grid():
-    # Fixed before seeing any new holdout results. No early stopping on holdout.
+
     rows = [
         ("legacy_reproduction", "legacy", "Poisson", False, 6, 400, .05, 10),
         ("stationary_ablation", "stationary", "Poisson", False, 6, 400, .05, 10),
@@ -47,11 +46,11 @@ def trial_config(config, spec):
 
 
 def score_frame(frame, config, evaluation_dates, development_end=None):
-    """The caller loads no holdout rows for tuning; guard this invariant too.
 
-    Precomputed features are causal per target. Weekly fits only see labels
-    through the first target's data cutoff. Later days update history, not fit.
-    """
+
+
+
+
     dates = sorted(evaluation_dates)
     if development_end and (frame.date.max() > development_end or max(dates) > development_end):
         raise ModelingError("Holdout rows cannot enter development scoring")

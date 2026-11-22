@@ -39,31 +39,32 @@ Bez poprawnej walidacji CatBoost pozostaje kandydatem, nie obowiązkowym zwycię
 Pierwsze dni historii budują okna cech; do uczenia CatBoost trafiają dopiero
 wiersze z co najmniej 28 dostępnymi dniami wcześniejszych zliczeń.
 
-## Windows — przygotowanie i uruchomienie
+## Przygotowanie i uruchomienie
 
-Sprawdzone środowisko: CPython 3.12.3, natywna usługa MongoDB 8.2.6, CatBoost 1.2.10.
-Wszystkie wersje wraz z zależnościami pośrednimi przypięto w `requirements.lock`.
+Wymagane są Python 3.12 i MongoDB dostępne lokalnie. Skrypty Pythona działają na
+Linuxie, macOS i Windows. Zależności są przypięte w `requirements.lock`.
+Przykłady poniżej używają powłoki POSIX i aktywnego środowiska `.venv`.
 
-```powershell
-Get-Service MongoDB
-# Tylko jeżeli istniejąca usługa jest zatrzymana, z prawami administratora:
-Start-Service MongoDB
-
-$env:PYTHON_BIN = 'C:\Users\pporzuczek\AppData\Local\Programs\Python\Python312\python.exe'
-.\scripts\bootstrap.ps1 -Test
-Copy-Item .env.example .env
-# Ustaw w .env MONGO_URI, MONGO_DB_NAME i trwałe ścieżki poza workspace.
-.\.venv\Scripts\python.exe main_healthcheck.py --write --probe-api
-
-.\scripts\run_local.ps1 -RunId nyc311-catboost-6m-20261122 -StartDate 2026-05-21 -EndDate 2026-11-20
-# Kontynuacja tej samej próby po awarii albo idempotentne ponowienie:
-.\scripts\run_local.ps1 -RunId nyc311-catboost-6m-20261122 -StartDate 2026-05-21 -EndDate 2026-11-20 -Resume
+```sh
+python3.12 scripts/bootstrap.py --test
+. .venv/bin/activate
+cp .env.example .env
 ```
 
-Na tym komputerze `.env` wskazuje `mongodb://127.0.0.1:27017`, bazę
-**nyc311_forecasting** oraz `C:/Users/pporzuczek/AppData/Local/nyc311/models`
-i `.../runs`. Nie jest wersjonowany. Skrypt nie czyści bazy automatycznie.
-Daty i RunId powyżej identyfikują konkretny przebieg; nowe dane wymagają nowego ID.
+Ustaw w `.env` `MONGO_URI`, `MONGO_DB_NAME`, `MODEL_ARTIFACT_DIR` i `RUN_ARTIFACT_DIR`.
+Katalogi modeli i raportów powinny leżeć poza checkoutem. Baza to
+`nyc311_forecasting` na `127.0.0.1:27017`. Skrypty nie czyszczą jej automatycznie.
+Na Windows uruchom bootstrap przez `py -3.12 scripts/bootstrap.py --test`,
+a polecenia aplikacji przez `.venv/Scripts/python.exe`; PowerShell nie jest wymagany.
+
+```sh
+python main_healthcheck.py --write --probe-api
+python scripts/run_local.py --run-id nyc311-catboost-6m-20261122 --start-date 2026-05-21 --end-date 2026-11-20
+python scripts/run_local.py --run-id nyc311-catboost-6m-20261122 --start-date 2026-05-21 --end-date 2026-11-20 --resume
+```
+
+Daty i identyfikator powyżej opisują istniejący przebieg. Nowy import wymaga
+nowego ID i dat odpowiadających dostępnym danym. `--resume` wznawia ten sam przebieg.
 
 `config/local_six_months.json` obejmuje 184 dni okna modelowania. W pierwszym
 przebiegu przyjmuje jeden pełny odczyt dni mających co najmniej dwa dni.
@@ -76,15 +77,13 @@ dopuszczonego dnia daje zero w każdej grupie.
 
 W każdym poleceniu używaj tej samej konfiguracji i tego samego RunId:
 
-```powershell
-.\.venv\Scripts\python.exe main_fetch_period.py --config config/local_six_months.json --run-id RUN --start-date 2026-05-21 --end-date 2026-11-20
-.\.venv\Scripts\python.exe main_transform.py --config config/local_six_months.json --run-id RUN --input-manifest RUN:ingestion
-.\.venv\Scripts\python.exe main_prediction.py --config config/local_six_months.json --run-id RUN --input-manifest RUN:dataset --training-policy auto
-.\.venv\Scripts\python.exe main_evaluate.py --config config/local_six_months.json --forecast-run-id RUN
+```sh
+python main_fetch_period.py --config config/local_six_months.json --run-id RUN --start-date 2026-05-21 --end-date 2026-11-20
+python main_transform.py --config config/local_six_months.json --run-id RUN --input-manifest RUN:ingestion
+python main_prediction.py --config config/local_six_months.json --run-id RUN --input-manifest RUN:dataset --training-policy auto
+python main_evaluate.py --config config/local_six_months.json --forecast-run-id RUN
 
-# Kolejny codzienny przebieg po przygotowaniu historii:
-.\.venv\Scripts\python.exe main_fetch.py --config config/local_six_months.json --run-id NOWY_RUN
-# Następnie transform/prediction/evaluate z NOWY_RUN.
+python main_fetch.py --config config/local_six_months.json --run-id NOWY_RUN
 ```
 
 Daily nadrabia luki, odczytuje overlap i zmiany oraz uzgadnia starsze dni.
@@ -118,8 +117,8 @@ pozostają poza repozytorium. Nie usuwaj ich podczas czyszczenia workspace.
 
 Podgląd tylko do odczytu:
 
-```powershell
-.\.venv\Scripts\python.exe presentation/app.py --config config/local_six_months.json --port 30130
+```sh
+python presentation/app.py --config config/local_six_months.json --port 30130
 ```
 
 [Otwórz lokalne wyniki](http://127.0.0.1:30130). Pokazuje wyłącznie ukończone
@@ -128,13 +127,13 @@ prognozy. Ocena przyszłej prognozy czeka na dojrzałe etykiety; wcześniej
 
 ## Testy i automatyzacja
 
-```powershell
-$env:MONGO_TEST_URI='mongodb://127.0.0.1:27017'
-$env:MONGO_TEST_DB_NAME='nyc311_test_local_' + [guid]::NewGuid().ToString('N')
-$env:REQUIRE_MONGO_TESTS='1'
-$env:MONGOD_TEST_BIN='C:\Program Files\MongoDB\Server\8.2\bin\mongod.exe'
-.\.venv\Scripts\python.exe -m ruff check .
-.\.venv\Scripts\python.exe -m pytest --junitxml=artifacts/full-junit.xml
+```sh
+export MONGO_TEST_URI='mongodb://127.0.0.1:27017'
+export MONGO_TEST_DB_NAME=nyc311_test_local_$(python -c 'from uuid import uuid4; print(uuid4().hex)')
+export REQUIRE_MONGO_TESTS=1
+export MONGOD_TEST_BIN=$(command -v mongod)
+python -m ruff check .
+python -m pytest --junitxml=artifacts/full-junit.xml
 ```
 
 Testy tworzą i usuwają wyłącznie własne losowe bazy `nyc311_test_*`.
@@ -145,9 +144,9 @@ Automatyzacja i wdrożenie znajdują się wyłącznie w osobnym repozytorium
 [nyc311-forecasting-ops](https://github.com/PeterPorzuczek/nyc311-forecasting-ops).
 Aplikacja udostępnia polecenia niezależne od schedulera:
 
-```powershell
-.\.venv\Scripts\python.exe main_refresh.py fetch --config config/production.json
-.\.venv\Scripts\python.exe main_refresh.py model --config config/production.json
+```sh
+python main_refresh.py fetch --config config/production.json
+python main_refresh.py model --config config/production.json
 ```
 
 Fetch pomija API, gdy snapshot z dzisiejszego dnia NYC obejmuje kompletne,
