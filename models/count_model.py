@@ -6,6 +6,14 @@ from pipeline.common import ModelingError
 from transform.feature_engineer import FeatureEngineer, CATEGORICAL, GROUP
 
 
+class CPUCountRegressor(CatBoostRegressor):
+    """CatBoost's automatic post-fit importance otherwise defaults to all CPUs."""
+
+    def get_feature_importance(self, *args, **kwargs):
+        kwargs.setdefault("thread_count", self.get_param("thread_count"))
+        return super().get_feature_importance(*args, **kwargs)
+
+
 class GlobalCountModel:
     def __init__(self, config):
         self.cfg = config
@@ -38,7 +46,7 @@ class GlobalCountModel:
         self.columns = list(self.matrix(frame).columns)
         self.all_zero = bool((frame.request_count == 0).all())
         if not self.all_zero:
-            self.model = CatBoostRegressor(
+            self.model = CPUCountRegressor(
                 loss_function=self.cfg.catboost_loss, iterations=self.cfg.catboost_iterations,
                 depth=self.cfg.catboost_depth, learning_rate=self.cfg.catboost_learning_rate,
                 l2_leaf_reg=self.cfg.catboost_l2_leaf_reg, thread_count=self.cfg.cpu_threads,
@@ -47,7 +55,8 @@ class GlobalCountModel:
                 **({"boost_from_average": False} if self.cfg.catboost_offset else {}))
             pool = Pool(self.matrix(frame), frame.request_count.to_numpy(dtype=float),
                         cat_features=[c for c in CATEGORICAL if c in self.columns],
-                        baseline=self.offset(frame) if self.cfg.catboost_offset else None)
+                        baseline=self.offset(frame) if self.cfg.catboost_offset else None,
+                        thread_count=self.cfg.cpu_threads)
             self.model.fit(pool)
             self.feature_importance = dict(zip(self.columns, self.model.feature_importances_.tolist(), strict=True))
         else:
