@@ -1,32 +1,32 @@
-# Rzeczywisty przebieg NYC311 — 22.11.2026
+# Real NYC311 run — November 22, 2026
 
-Ukończono cały pipeline: wyczyszczenie `nyc311_forecasting`, pełny backfill,
-snapshot, panel i cechy, selekcja modelu, trening, zapis prognozy do MongoDB
-oraz uruchomienie oceny. Źródłem są rzeczywiste dane NYC Open Data; fixture
-HTTP występuje wyłącznie w izolowanych testach.
+The complete pipeline finished: clearing `nyc311_forecasting` at the user's explicit
+request for this historical run, full backfill, snapshot, panel/features, model
+selection, training, forecast publication to MongoDB and evaluation.
+The source was real NYC Open Data; HTTP fixtures are used only in isolated tests.
 
-## Dane i kompletność
+## Data and completeness
 
-- Zakres: **2026-05-21–2026-11-20**, 184 kompletne dni.
-- **2 021 898 różnych zgłoszeń**; identyfikator sprawy to `unique_key`.
-- **6624 wiersze** dzień × borough × grupa kategorii: 184 × 36.
-- Pięć dzielnic + UNKNOWN, pięć kategorii + OTHER; żadnego odrzucania pozostałych kategorii z sumy miasta.
-- Kategorie: Noise - Residential, Noise - Street/Sidewalk, Noise - Commercial, Illegal Parking, Blocked Driveway; reszta w OTHER.
-- Liczba spraw raw = liczba spraw snapshotu = suma etykiet panelu. Wszystkie 184 dni przeszły kontrolę pobrania i dopuszczenia danych.
-- Baza lokalna: `mongodb://127.0.0.1:27017/nyc311_forecasting`, MongoDB standalone 8.2.6.
-- Run: `nyc311-catboost-6m-20261122`; konfiguracja: `config/local_six_months.json`.
-- Hash konfiguracji: `40f657b02d3a1720c87d903f4c481151d73c2cfd5c8a3ccf2e126970d1735a5d`.
-- Commit kodu modelu: `39c1ffd25f95c692b68b105d22ff902b8d31b74c`.
-- Początek importu: 2026-11-22 19:17:07.346000+00:00; koniec importu: 2026-11-22 20:20:04.596000+00:00.
-- Ukończenie prognozy: 2026-11-22 20:24:50.173000+00:00; modelowanie i publikacja: 245.0 s.
+- Range: **2026-05-21–2026-11-20**, 184 complete days.
+- **2,021,898 distinct requests**, identified by `unique_key`.
+- **6,624 rows** of day × borough × category group: 184 × 36.
+- Five boroughs + UNKNOWN, five categories + OTHER; other categories remain part of the city total.
+- Categories: Noise - Residential, Noise - Street/Sidewalk, Noise - Commercial, Illegal Parking, Blocked Driveway; all others map to OTHER.
+- Raw request count = snapshot request count = sum of panel labels. All 184 days passed ingestion and maturity checks.
+- Local database: `mongodb://127.0.0.1:27017/nyc311_forecasting`, MongoDB standalone 8.2.6.
+- Run: `nyc311-catboost-6m-20261122`; configuration: `config/local_six_months.json`.
+- Configuration hash: `40f657b02d3a1720c87d903f4c481151d73c2cfd5c8a3ccf2e126970d1735a5d`.
+- Model code commit: `39c1ffd25f95c692b68b105d22ff902b8d31b74c`.
+- Ingestion started: 2026-11-22 19:17:07.346000+00:00; finished: 2026-11-22 20:20:04.596000+00:00.
+- Forecast completed: 2026-11-22 20:24:50.173000+00:00; modeling/publication took 245.0 seconds.
 
-| Kolekcja | Dokumenty |
+| Collection | Documents |
 |---|---:|
-| `raw_current` | 2 021 898 |
-| `raw_history` | 2 021 898 |
-| `snapshot_rows` | 2 021 898 |
-| `daily_counts` | 6 624 |
-| `features` | 6 624 |
+| `raw_current` | 2,021,898 |
+| `raw_history` | 2,021,898 |
+| `snapshot_rows` | 2,021,898 |
+| `daily_counts` | 6,624 |
+| `features` | 6,624 |
 | `models` | 1 |
 | `model_runs` | 3 |
 | `forecasts` | 36 |
@@ -34,115 +34,115 @@ HTTP występuje wyłącznie w izolowanych testach.
 | `quarantine` | 0 |
 | `forecast_evaluations` | 0 |
 
-Trzy dodatkowe zapytania `count(*)` do źródła porównano z Mongo:
+Three additional source `count(*)` queries were compared with MongoDB:
 
-| Dzień | API | MongoDB | Wynik |
+| Day | API | MongoDB | Result |
 |---|---:|---:|---|
-| 2026-05-21 | 12 107 | 12 107 | zgodne |
-| 2026-07-04 | 13 149 | 13 149 | zgodne |
-| 2026-11-20 | 11 173 | 11 173 | zgodne |
+| 2026-05-21 | 12,107 | 12,107 | Match |
+| 2026-07-04 | 13,149 | 13,149 | Match |
+| 2026-11-20 | 11,173 | 11,173 | Match |
 
-Zbiorcze zapytanie `count(*)` dla całych sześciu miesięcy przekroczyło timeout
-API. Nie jest przedstawiane jako wykonana kontrola. Kompletność całego importu
-opiera się na pełnym odczycie każdego dnia do końca paginacji oraz bilansie
-raw/snapshot/panel. Źródło może wprowadzać późniejsze korekty.
+A combined `count(*)` query for the entire six-month period timed out and is not
+reported as a completed check. Full-import completeness relies on reading every
+day through the end of pagination and reconciling raw/snapshot/panel counts.
+The source may publish later corrections.
 
-## Prostszy model i wybór
+## Simpler model and selection
 
-Jeden wspólny CatBoostRegressor Poisson wykorzystuje nazwy dzielnic i kategorii,
-kalendarz, święta, zliczenia tygodniowe i okna kończące się na rzeczywistym
-cutoff. Ma 400 drzew, głębokość 6, learning_rate 0.05, l2_leaf_reg 10,
-CPU_THREADS=2, seed=42. Usunięto wcześniejsze modele per seria i korektor reszt
-oraz ich zależności. Dwa proste baseline'y stanowią rzeczywisty punkt odniesienia.
+One shared CatBoostRegressor with Poisson loss used borough/category names, the
+calendar, holidays, weekly counts and windows ending at the actual cutoff.
+Parameters: 400 trees, depth 6, learning_rate 0.05, l2_leaf_reg 10,
+CPU_THREADS=2, seed=42. Earlier per-series models, their residual corrector and
+related dependencies were removed. Two simple baselines provided actual reference scores.
 
-Walidacja wyboru: **2026-09-12–2026-10-23**, 3 × 14 dni.
-W każdym dniu dostępne są etykiety do target−3; refit co siedem dni.
-Wybór na MAE publikowanych liczb całkowitych; CatBoost wymaga co najmniej 2%
-przewagi nad najlepszym baseline'em. Parametry nie były dobierane na holdoucie.
+Selection validation: **2026-09-12–2026-10-23**, three 14-day folds.
+Each target day used labels through target−3, with refits every seven days.
+Selection used MAE of published integer counts. CatBoost needed at least a 2%
+improvement over the best baseline. Parameters were not chosen on the holdout.
 
-| Kandydat | MAE na grupę/dzień | WAPE | RMSE |
+| Candidate | MAE per group/day | WAPE | RMSE |
 |---|---:|---:|---:|
-| Średnia z 4 tygodni | 38.717 | 12.65% | 88.134 |
+| Four-week mean | 38.717 | 12.65% | 88.134 |
 | CatBoost Poisson | 44.673 | 14.59% | 97.637 |
-| Ostatni taki dzień tygodnia | 48.104 | 15.71% | 111.786 |
+| Last matching weekday | 48.104 | 15.71% | 111.786 |
 
-Wybrano **Średnia z 4 tygodni**. Powód: `lowest_selection_MAE`.
-Najlepszy baseline wygrał również całe porównanie. CatBoost został poprawnie
-wytrenowany i oceniony, ale miał wyższy błąd. Aktywna prognoza wykorzystuje więc
-jeszcze prostszą średnią z czterech ostatnich dostępnych takich samych dni tygodnia
-dla każdej grupy. Dla poniedziałku 23.11 są to 26.10, 02.11, 09.11 i 16.11.
+The **four-week mean** was selected with reason `lowest_selection_MAE`.
+The best baseline also won the overall comparison. CatBoost trained and evaluated
+successfully but had higher error. The published forecast therefore uses the mean
+of the last four available matching weekdays for each group. For Monday, November 23,
+these were October 26, November 2, November 9 and November 16.
 
-## Osobny późniejszy test
+## Separate later test
 
-Holdout: **2026-10-24–2026-11-20**, 28 dni i 1008 obserwacji.
-Wybór kandydata został zamrożony przed tym testem. Zwycięzca jest jednocześnie
-najlepszym baseline'em, dlatego poniżej jest jeden wynik, bez podwójnego
-liczenia tego samego modelu. CatBoost nie służył do wyboru na holdoucie.
+Holdout: **2026-10-24–2026-11-20**, 28 days and 1,008 observations.
+The chosen candidate was frozen before this test. Since the winner was also the best
+baseline, there is one result below without counting the same model twice.
+CatBoost was not selected using this holdout.
 
-| Model | MAE na grupę/dzień | WAPE | RMSE |
+| Model | MAE per group/day | WAPE | RMSE |
 |---|---:|---:|---:|
-| Średnia z 4 tygodni | 41.700 | 13.23% | 99.193 |
+| Four-week mean | 41.700 | 13.23% | 99.193 |
 
-MAE jest średnim bezwzględnym błędem dla jednej kombinacji dzień × obszar ×
-kategoria. WAPE to suma błędów bezwzględnych podzielona przez sumę rzeczywistych
-zgłoszeń. To błędy prognoz 36 grup, a nie błędy dziennych sum miasta.
+MAE is the mean absolute error for a day × area × category combination. WAPE is the
+sum of absolute errors divided by total actual requests. These are errors for the
+36 group forecasts, not errors of daily city totals.
 
-## Prognoza przyszłości
+## Future forecast
 
-Target: **2026-11-23** (następny dzień w America/New_York).
-Dane do **2026-11-20**, czyli rzeczywisty horyzont od danych wynosi
-trzy dni. Prognoza została opublikowana przed rozpoczęciem target_date.
+Target: **2026-11-23**, the next local day in America/New_York.
+Data through **2026-11-20** implies a three-day horizon from the latest data.
+The forecast was published before the target day began.
 
-**Łącznie: 12 654 zgłoszeń.**
+**Total: 12,654 requests.**
 
-| Obszar | Prognoza |
+| Area | Forecast |
 |---|---:|
-| BROOKLYN | 4 250 |
-| QUEENS | 2 700 |
-| BRONX | 2 646 |
-| MANHATTAN | 2 633 |
+| BROOKLYN | 4,250 |
+| QUEENS | 2,700 |
+| BRONX | 2,646 |
+| MANHATTAN | 2,633 |
 | STATEN ISLAND | 411 |
 | UNKNOWN | 14 |
-| **RAZEM** | **12 654** |
+| **TOTAL** | **12,654** |
 
-Wszystkie 36 pól `forecasts.y_pred` to nieujemne liczby całkowite. Stosujemy
-`floor(expected_count + 0.5)` na poziomie grup; sumy są sumami tych samych
-wierszy. `expected_count` pozostaje wyłącznie techniczną średnią modelu w Mongo;
-publiczne API, CSV i interfejs pokazują całkowite prognozy. Błędy średnie mogą
-mieć część ułamkową, bo są metrykami, nie liczbą prognozowanych spraw.
+All 36 `forecasts.y_pred` fields are nonnegative integers. We apply
+`floor(expected_count + 0.5)` per group; totals sum those same rows.
+`expected_count` remains a technical model mean in MongoDB. The public API, CSV and
+UI expose integer forecasts. Average errors may be fractional because they are
+metrics rather than predicted request counts.
 
-W dniu uruchomienia nie ma jeszcze dojrzałych etykiet dla 2026-11-23.
-Etap oceny poprawnie pozostawił przyszłą prognozę bez błędu rzeczywistego;
-`no_mature_labels` nie oznacza zerowego błędu.
+Mature labels for November 23 were unavailable on the run date. Evaluation correctly
+left future forecasts without observed errors; `no_mature_labels` does not mean zero error.
 
-## Naprawy i weryfikacja
+## Fixes and verification
 
-- Przerwane pobieranie odpowiedzi Socrata po 113 dniach: dodano retry dla
-  `ChunkedEncodingError`, wznowiono od checkpointu bez ponownego czyszczenia bazy.
-- Usunięto krótkie lagi względem target, które znikały przy dodatkowym opóźnieniu
-  danych; niedawne zliczenia są teraz mierzone względem faktycznego cutoff.
-- Sprawdzono skalę Poissona: jedno przejście z log-średniej do średniej,
-  bez podwójnej eksponenty i bez mylenia średniej z surowym wynikiem modelu.
-- Paczki zapisu raw, historii i danych pochodnych zachowują journal,
-  kontrolę sekwencji, checkpointy oraz odtwarzanie po częściowym zapisie.
-- **60 testów przeszło**, 0 failed/errors/skipped, 108.35 s; także native Mongo,
-  restart osobnego mongod, cały CLI i nowe testy uciętej odpowiedzi.
-- Weryfikacja na rzeczywistym wyniku: SHA-256 artefaktu, ponowne wczytanie modelu,
-  identyczne średnie i całkowite prognozy, pełne 36 grup oraz zgodność sum.
-- Ponowiono cały ukończony pipeline z `-Resume`: kod zakończenia 0, brak
-  przyrostu zapisanych danych, modeli i prognoz; szczegóły w `idempotence.json`.
+- A Socrata response transfer failed after 113 days. Retries for `ChunkedEncodingError`
+  were added, and ingestion resumed from its checkpoint without clearing the database again.
+- Short target-relative lags disappeared under extra data latency. Recent counts now
+  use the actual cutoff as their reference.
+- Poisson scale was verified: one transformation from log mean to mean, with no double
+  exponentiation or confusion between expected counts and raw model output.
+- Raw/history/derived-data batches preserve journal semantics, sequence checks,
+  checkpoints and recovery after partial writes.
+- **60 tests passed**, 0 failures/errors/skips, 108.35 seconds; these include native
+  MongoDB, an isolated mongod restart, the full CLI and truncated-response tests.
+- Real-result checks verified the artifact SHA-256, model reload, identical means and
+  integer predictions, all 36 groups and matching totals.
+- The completed pipeline was repeated in resume mode: exit code 0, no increase in
+  stored data, models or forecasts; details are in `idempotence.json`.
 
-## Artefakty i ograniczenia
+## Artifacts and limitations
 
-Trwały katalog: `C:/Users/pporzuczek/AppData/Local/nyc311/runs/nyc311-catboost-6m-20261122`.
-Zawiera `results.json`, `idempotence.json`, `model_comparison.csv`,
-`selection_report.json`, predykcje walidacji i holdoutu, `forecasts.csv`,
-manifesty, diagnostykę i `results.png`. Kopie kontroli są w
-`artifacts/six_months/` w workspace. Podgląd: http://127.0.0.1:30130.
+Persistent directory: `C:/Users/pporzuczek/AppData/Local/nyc311/runs/nyc311-catboost-6m-20261122`.
+It contains `results.json`, `idempotence.json`, `model_comparison.csv`,
+`selection_report.json`, validation and holdout predictions, `forecasts.csv`,
+manifests, diagnostics and `results.png`. Verification copies are in the workspace's
+`artifacts/six_months/` directory. [Local viewer](http://127.0.0.1:30130/).
 
-Walidacja jest retrospektywną rekonstrukcją dostępności z danych pobranych
-obecnie, a nie odtworzeniem dawnych snapshotów źródła. Profil lokalny dopuszcza
-jeden pełny odczyt dni mających co najmniej dwa dni; profil domyślny wymaga dwóch
-odczytów oddzielonych 12 godzinami. Sześć miesięcy nie pokrywa pełnego cyklu
-rocznego. Brak skalibrowanych przedziałów predykcji i dodatkowych danych pogody.
-Nie uruchamiano rzeczywistego kontrolera Jenkins ani agenta Linux.
+Validation retrospectively reconstructs availability from data fetched now, rather
+than replaying historical source snapshots. The local profile admits one complete
+read of days at least two days old; the default profile requires two reads separated
+by 12 hours. Six months do not cover a full annual cycle. There are no calibrated
+prediction intervals or additional weather inputs. A real Jenkins controller or
+Linux agent had not been exercised at this initial stage; subsequent deployment
+verification is recorded in the operations repository.

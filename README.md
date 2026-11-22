@@ -1,49 +1,50 @@
-# NYC311 — prognoza dziennej liczby zgłoszeń
+# NYC311 — daily service request forecasting
 
-Pipeline porównuje jeden wspólny **CatBoostRegressor z funkcją Poisson** dla
-wszystkich dzielnic oraz kategorii z dwoma prostymi baseline'ami: ostatnim
-dostępnym takim samym dniem tygodnia oraz średnią z czterech takich dni.
-Brak modeli regresyjnych dopasowywanych osobno do każdej serii i brak korektora
-reszt. Zwycięzca wynika z walidacji chronologicznej.
+The pipeline compares one shared **CatBoostRegressor** across boroughs and complaint
+categories with two simple baselines: the last available matching weekday and the
+mean of the last four matching weekdays. The original profile uses Poisson loss;
+the tuned production candidate uses MAE with an offset. Chronological validation
+selects the model. No separate regression model is fitted for each series.
 
-Rzeczywisty przebieg 22.11.2026 ukończony: **2 021 898 zgłoszeń z 184 dni**
-(21.05–20.11). Wygrał `weekday_mean4`: MAE 38,72 wobec 44,67 dla CatBoost.
-Holdout: MAE 41,70, WAPE 13,23%. Prognoza na 23.11: **12 654 zgłoszenia**, 36
-całkowitych wyników w MongoDB. Szczegóły i ograniczenia: [raport](docs/real_run.md).
+The real run on November 22, 2026 completed with **2,021,898 requests across 184 days**
+(May 21–November 20). `weekday_mean4` won: validation MAE 38.72 versus 44.67 for the
+original CatBoost. Holdout MAE: 41.70; WAPE: 13.23%. The forecast for November 23 is
+**12,654 requests**, published as 36 integer counts in MongoDB.
+See the [historical run report](docs/real_run.md) and [subsequent tuning comparison](docs/catboost_tuning.md).
 
-Zmienna docelowa: liczba różnych `unique_key` według lokalnego `created_date`,
-na dzień × borough × grupa complaint_type. Domyślnie 36 grup: pięć dzielnic i
-UNKNOWN, pięć wskazanych kategorii i OTHER. Źródło: [NYC311 od 2020](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9).
+The target is the number of distinct `unique_key` values by local `created_date`,
+aggregated by day × borough × complaint category group. The default panel has 36
+groups: five boroughs plus UNKNOWN, five selected categories plus OTHER.
+Source: [NYC311 from 2020 onward](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9).
 
-## Model i liczby całkowite
+## Model and integer counts
 
-CatBoost otrzymuje nazwy dzielnic/kategorii bez ręcznego one-hot encodingu.
-Cechy obejmują kalendarz, święta federalne wraz z dniami sąsiednimi, ostatnie
-znane zliczenia, opóźnienia tygodniowe, średnie i odchylenia 7/28 dni oraz trend.
-Okna kończą się na ostatnim dostępnym dniu. Nie używamy statusu, daty zamknięcia,
-przyszłej rzeczywistej pogody ani etykiet późniejszych niż cutoff.
+CatBoost receives borough/category names without manual one-hot encoding.
+Features include the calendar, federal holidays and adjacent days, recent observed
+counts, weekly lags, 7/28-day means and deviations, and trends. Windows end at the
+last available day. Status, closure dates, actual future weather and labels beyond
+the cutoff are excluded.
 
-Model Poissona estymuje nieujemną średnią `expected_count`, która może być
-ułamkowa. **Publikowana prognoza `y_pred` jest liczbą całkowitą**:
-`floor(expected_count + 0.5)` (23,5 → 24). W bazie średnia pozostaje oddzielnym
-polem technicznym; interfejs i CSV pokazują całkowite prognozy. Sumy dzielnic
-oraz miasta są sumami tych samych całkowitych wierszy. MAE użyte do selekcji
-liczymy na zaokrąglonych wynikach; metryki średnich zapisujemy osobno.
+The Poisson model estimates a nonnegative mean, `expected_count`, which may be
+fractional. **Published forecasts, `y_pred`, are integers**:
+`floor(expected_count + 0.5)` (23.5 → 24). The database retains the mean as a separate
+technical field. The UI and CSV expose integer forecasts. Borough and city totals
+sum those same integer rows. Selection MAE uses rounded values; metrics for the
+unrounded means are stored separately.
 
-Domyślnie: 90 dni minimalnej historii przed walidacją, walidacja 3×14 dni, późniejszy holdout
-28 dni, refit co siedem dni, minimalna przewaga CatBoost nad baseline'em 2% MAE.
-Parametry są ustalone przed walidacją: 400 drzew, głębokość 6, learning_rate 0,05,
-l2_leaf_reg 10, CPU_THREADS=2, seed=42. Holdout nie wybiera modelu. Porównujemy
-na nim wybranego kandydata i najlepszy baseline wyłącznie informacyjnie.
-Bez poprawnej walidacji CatBoost pozostaje kandydatem, nie obowiązkowym zwycięzcą.
-Pierwsze dni historii budują okna cech; do uczenia CatBoost trafiają dopiero
-wiersze z co najmniej 28 dostępnymi dniami wcześniejszych zliczeń.
+Defaults: 90 training days before validation, three 14-day validation folds, a later
+28-day holdout, weekly refits and a minimum 2% MAE improvement over the baseline.
+The original profile specifies 400 trees, depth 6, learning_rate 0.05,
+l2_leaf_reg 10, CPU_THREADS=2 and seed=42. The production profile contains the frozen
+tuned candidate described below. Holdout results are reported after validation
+selection. CatBoost remains a candidate, not a required winner. Training rows need
+at least 28 available historical days to construct count features.
 
-## Przygotowanie i uruchomienie
+## Setup and execution
 
-Wymagane są Python 3.12 i MongoDB dostępne lokalnie. Skrypty Pythona działają na
-Linuxie, macOS i Windows. Zależności są przypięte w `requirements.lock`.
-Przykłady poniżej używają powłoki POSIX i aktywnego środowiska `.venv`.
+Python 3.12 and a locally accessible MongoDB instance are required. Python scripts
+support Linux, macOS and Windows. Dependencies are pinned in `requirements.lock`.
+The examples use a POSIX shell and an activated `.venv` environment.
 
 ```sh
 python3.12 scripts/bootstrap.py --test
@@ -51,11 +52,11 @@ python3.12 scripts/bootstrap.py --test
 cp .env.example .env
 ```
 
-Ustaw w `.env` `MONGO_URI`, `MONGO_DB_NAME`, `MODEL_ARTIFACT_DIR` i `RUN_ARTIFACT_DIR`.
-Katalogi modeli i raportów powinny leżeć poza checkoutem. Baza to
-`nyc311_forecasting` na `127.0.0.1:27017`. Skrypty nie czyszczą jej automatycznie.
-Na Windows uruchom bootstrap przez `py -3.12 scripts/bootstrap.py --test`,
-a polecenia aplikacji przez `.venv/Scripts/python.exe`; PowerShell nie jest wymagany.
+Set `MONGO_URI`, `MONGO_DB_NAME`, `MODEL_ARTIFACT_DIR` and `RUN_ARTIFACT_DIR` in `.env`.
+Keep model and report directories outside the checkout. The database is
+`nyc311_forecasting` at `127.0.0.1:27017`; scripts do not clear it automatically.
+On Windows, use `py -3.12 scripts/bootstrap.py --test`, then invoke application
+commands with `.venv/Scripts/python.exe`. PowerShell is not required.
 
 ```sh
 python main_healthcheck.py --write --probe-api
@@ -63,19 +64,18 @@ python scripts/run_local.py --run-id nyc311-catboost-6m-20261122 --start-date 20
 python scripts/run_local.py --run-id nyc311-catboost-6m-20261122 --start-date 2026-05-21 --end-date 2026-11-20 --resume
 ```
 
-Daty i identyfikator powyżej opisują istniejący przebieg. Nowy import wymaga
-nowego ID i dat odpowiadających dostępnym danym. `--resume` wznawia ten sam przebieg.
+These dates and the run ID identify an existing historical run. A new import needs
+a new ID and dates consistent with available data. `--resume` resumes the same run.
 
-`config/local_six_months.json` obejmuje 184 dni okna modelowania. W pierwszym
-przebiegu przyjmuje jeden pełny odczyt dni mających co najmniej dwa dni.
-`config/default.json` nadal wymaga dwóch odczytów oddzielonych 12 godzinami.
-To lokalna polityka dopuszczenia danych, nie gwarancja ostateczności źródła.
-Brakujące/niekompletne dni nie stają się zerami. Pełny odczyt pustego,
-dopuszczonego dnia daje zero w każdej grupie.
+`config/local_six_months.json` uses a 184-day modeling window. For the initial run,
+it accepts one complete read of days at least two days old. `config/default.json`
+requires two reads separated by 12 hours. This is an admission policy, not a guarantee
+that source counts are final. Missing/incomplete days do not become zeros. A complete
+read of an admitted empty day produces zero for every group.
 
-## Poszczególne etapy
+## Individual stages
 
-W każdym poleceniu używaj tej samej konfiguracji i tego samego RunId:
+Use the same configuration and run ID throughout a run:
 
 ```sh
 python main_fetch_period.py --config config/local_six_months.json --run-id RUN --start-date 2026-05-21 --end-date 2026-11-20
@@ -83,49 +83,49 @@ python main_transform.py --config config/local_six_months.json --run-id RUN --in
 python main_prediction.py --config config/local_six_months.json --run-id RUN --input-manifest RUN:dataset --training-policy auto
 python main_evaluate.py --config config/local_six_months.json --forecast-run-id RUN
 
-python main_fetch.py --config config/local_six_months.json --run-id NOWY_RUN
+python main_fetch.py --config config/local_six_months.json --run-id NEW_RUN
 ```
 
-Daily nadrabia luki, odczytuje overlap i zmiany oraz uzgadnia starsze dni.
-Pierwszy daily bez historii wymaga `--bootstrap-start`. Target to następny dzień
-w America/New_York, a nie dzień po ostatniej obserwacji. Przy danych do 20.11
-oraz origin 22.11 target wynosi 23.11: faktyczny horyzont od danych to trzy dni.
-Po rozpoczęciu target_date publikacja produkcyjna jest blokowana także zegarem Mongo.
-Eksperyment historyczny wymaga `--purpose backtest` od początku przebiegu.
+Daily ingestion fills gaps, reads overlapping days and changes, and reconciles older
+days. The first daily run without history requires `--bootstrap-start`. The target
+is the next day in America/New_York. With data through November 20 and an origin of
+November 22, the target is November 23: the effective horizon from data is three days.
+Once the target day begins, MongoDB's clock also prevents production publication.
+Historical experiments require `--purpose backtest` from the start.
 
-Każdy entrypoint ma `--help`, `--dry-run`, `--resume` i manifesty etapów.
-Ukończony run z `--resume` nie pobiera nowej wersji danych. `train` wykonuje
-nową selekcję; `reuse` wymaga zgodnego artefaktu; `auto` trenuje przy braku modelu
-lub po okresie refitu. Konfiguracja, biblioteki i SHA-256 chronią przed przypadkowym
-użyciem niezgodnego modelu. Pliki pickle wolno ładować tylko z zaufanego katalogu.
+Stage CLIs provide `--help`, dry-run/resume controls and stage manifests where applicable.
+Resuming a completed run does not fetch a new data revision. `train` performs new
+selection; `reuse` requires a compatible artifact; `auto` trains when no model exists
+or its refit interval expires. Configuration, library versions and SHA-256 checks
+prevent accidental use of incompatible models. Load pickle files only from trusted storage.
 
-## Dane, zapis i raporty
+## Data, persistence and reports
 
-Żądania API mają jawny limit (20 000 w lokalnym backfillu), keyset po czasie
-oraz tekstowym kluczu, pełne półotwarte dni i ograniczone retry dla 429/5xx.
-Limit nie oznacza kompletności dnia: strony są pobierane do krótszej odpowiedzi.
-Mongo standalone używa trwałego journal i lease, historii zmian A→B→A, checkpointów
-oraz sekwencji chroniącej przed opóźnionym zapisem. Paczki do 250 rekordów
-zachowują te same reguły odtwarzania po awarii. Wspólna usługa nie jest restartowana.
+API requests use explicit limits (20,000 for the local backfill), time/text-key
+pagination, complete half-open days and bounded retries for 429/5xx failures.
+A limit is not proof of completeness: pages are read until a shorter response arrives.
+Standalone MongoDB uses a durable journal and lease, A→B→A history, checkpoints and
+sequences that reject delayed writes. Batches of up to 250 records preserve the same
+recovery rules. The shared MongoDB service is not restarted.
 
-Kolekcje i zapytania: [mongo_schema.md](docs/mongo_schema.md).
-Szczegóły czasu i odzyskiwania: [architecture.md](docs/architecture.md).
-Wyniki rzeczywistego przebiegu: [real_run.md](docs/real_run.md).
-Trwały katalog runu zawiera manifesty, jakość danych, porównanie modeli,
-predykcje walidacyjne/holdout, selekcję i `forecasts.csv`. Model oraz raporty
-pozostają poza repozytorium. Nie usuwaj ich podczas czyszczenia workspace.
+See [collections and queries](docs/mongo_schema.md), [time and recovery contracts](docs/architecture.md)
+and [real-data results](docs/real_run.md). Persistent run directories contain manifests,
+data quality reports, model comparisons, validation/holdout predictions, selection
+and `forecasts.csv`. Models and reports live outside the repository and must survive
+workspace cleanup.
 
-Podgląd tylko do odczytu:
+Start the read-only viewer:
 
 ```sh
 python presentation/app.py --config config/local_six_months.json --port 30130
 ```
 
-[Otwórz lokalne wyniki](http://127.0.0.1:30130). Pokazuje wyłącznie ukończone
-prognozy. Ocena przyszłej prognozy czeka na dojrzałe etykiety; wcześniej
-`no_mature_labels` nie oznacza zerowego błędu.
+[Open local results](http://127.0.0.1:30130/). Only completed forecasts are displayed.
+The interface uses English labels and US English number/date formatting, with
+publication times shown in America/New_York. Forecast evaluation waits for mature
+labels; `no_mature_labels` does not mean zero error.
 
-## Testy i automatyzacja
+## Tests and automation
 
 ```sh
 export MONGO_TEST_URI='mongodb://127.0.0.1:27017'
@@ -136,34 +136,35 @@ python -m ruff check .
 python -m pytest --junitxml=artifacts/full-junit.xml
 ```
 
-Testy tworzą i usuwają wyłącznie własne losowe bazy `nyc311_test_*`.
-Test restartu uruchamia osobny mongod z własnym portem i dbPath. Nie zatrzymuje
-aplikacyjnego MongoDB. Wyniki: [verification.md](docs/verification.md).
+Tests create and remove only their own random `nyc311_test_*` databases. The restart
+test starts a separate mongod with its own port and dbPath. It does not stop the
+application MongoDB instance. Results: [verification.md](docs/verification.md).
 
-Automatyzacja i wdrożenie znajdują się wyłącznie w osobnym repozytorium
+Automation and deployment live exclusively in
 [nyc311-forecasting-ops](https://github.com/PeterPorzuczek/nyc311-forecasting-ops).
-Aplikacja udostępnia polecenia niezależne od schedulera:
+The application exposes scheduler-independent commands:
 
 ```sh
 python main_refresh.py fetch --config config/production.json
 python main_refresh.py model --config config/production.json
 ```
 
-Fetch pomija API, gdy snapshot z dzisiejszego dnia NYC obejmuje kompletne,
-dojrzałe dane do dzisiaj minus 2 dni i wersje pokrycia nie zmieniły się.
-Następnego dnia wykonuje zwykły import przyrostowy i uzgadnianie korekt.
-Model wymaga aktualnego snapshotu, zachowuje jego pochodzenie, publikuje całkowite
-liczby zgłoszeń i diagnostykę 36 grup. Ponowienie ukończonego runu jest idempotentne.
-Domyślny profil produkcyjny: `config/production.json`.
+Fetch skips the API when today's NYC snapshot contains complete mature data through
+today minus two days and coverage versions have not changed. The next day runs
+incremental ingestion and correction reconciliation. Model refresh requires a current
+snapshot, preserves lineage, and publishes integer counts and diagnostics for 36
+groups. Repeating a completed run is idempotent. The default production profile is
+`config/production.json`.
 
-Walidacja jest rekonstrukcją retrospektywną z danych pobranych obecnie.
-Sześć miesięcy nie pokrywa pełnego cyklu rocznego. Nie ma skalibrowanych przedziałów
-ani danych pogodowych. Źródła i wyjaśnienia API: [sources.md](docs/sources.md).
+Validation retrospectively reconstructs availability from data fetched now. Six
+months do not cover a full annual cycle. There are no calibrated prediction intervals
+or weather inputs. API references: [sources.md](docs/sources.md).
 
-## Strojenie z oddzielnym holdoutem
+## Tuning with a separate holdout
 
-[Raport 20 prób CatBoost](docs/catboost_tuning.md) opisuje przyczyny błędu, nowe cechy,
-parametry i porównanie z baseline. Produkcyjny selektor zachowuje średnią czterotygodniową;
-profil `production.json` zawiera najlepszą zamrożoną konfigurację kandydata CatBoost
-do przyszłych porównań. MAE walidacji: baseline 38,7169, CatBoost 38,8909.
-Holdout: baseline 41,7004, CatBoost 41,3780; nie zmieniano progu selekcji po obejrzeniu holdoutu.
+The [20-trial CatBoost report](docs/catboost_tuning.md) explains error sources, improved
+features, parameters and the baseline comparison. The production selector retains
+the four-week mean. `production.json` preserves the best frozen CatBoost candidate
+for future comparisons. Validation MAE: baseline 38.7169, CatBoost 38.8909.
+Holdout MAE: baseline 41.7004, CatBoost 41.3780. The selection threshold was not changed
+after viewing holdout results.
