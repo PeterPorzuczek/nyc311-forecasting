@@ -1,24 +1,24 @@
-# Przenośne uruchamianie — 23 listopada 2026
+# Portable execution — November 23, 2026
 
-Skrypty przygotowania środowiska i lokalnego przebiegu są teraz w Pythonie:
-`scripts/bootstrap.py` oraz `scripts/run_local.py`. Ten sam kod obsługuje ścieżki
-środowiska wirtualnego POSIX i Windows. W repozytorium nie ma skryptów PowerShell.
-Instrukcje w README pokazują polecenia POSIX i opisują uruchomienie przez Python na Windows.
+Environment setup and local pipeline execution use Python:
+`scripts/bootstrap.py` and `scripts/run_local.py`. The same code handles virtual
+environment paths on POSIX and Windows. The repository contains no PowerShell scripts.
+The README shows POSIX commands and explains how to invoke Python on Windows.
 
-Usunięto komentarze i docstringi ze źródeł, także testów. Porównanie drzew AST
-z poprzednim commitem po pominięciu docstringów potwierdziło brak zmian obliczeń
-i reguł pipeline’u. Opis CLI zachowano jako zwykły napis zamiast `__doc__`.
-Wyjątki lintera dotyczące importów w entrypointach
-przeniesiono do `pyproject.toml`.
+Source comments and docstrings were removed, including those in tests. Comparing
+ASTs with the preceding commit, excluding docstrings, confirmed that calculations
+and pipeline rules were unchanged. CLI descriptions are ordinary strings instead
+of `__doc__`. Import-related entrypoint lint exceptions moved to `pyproject.toml`.
 
-Pełny zestaw z lokalnym MongoDB przeszedł: **72 testy**, bez pominięć, 141,65 s.
-Pierwsze uruchomienie miało zbyt długą nazwę testowej bazy; poprawiono parametr
-uruchomienia i powtórzono testy. Ruff przeszedł. Aplikacyjnej bazy nie czyszczono.
+The complete suite with local MongoDB passed: **72 tests**, no skips, 141.65 seconds.
+The first attempt used an excessively long test database name; the invocation
+parameter was corrected and the tests rerun. Ruff passed. The application database
+was not cleared.
 
-Nie strojono ponownie modeli ani nie zmieniano decyzji selekcji. Historyczne
-protokoły eksperymentu zachowują oryginalne hashe plików. Usunięcie komentarzy
-zmienia bajty źródeł; odtwarzanie tamtego eksperymentu wymaga jego historycznej
-wersji kodu, a nie nadpisania zapisanych checksum.
+Models were not retuned and selection decisions were not changed. Historical
+experiment protocols retain their original file hashes. Removing comments changes
+source bytes; reproducing that experiment requires its historical code revision,
+not overwriting recorded checksums.
 
-Przenośne wdrożenie i testy ops znajdują się w osobnym
-[repozytorium operacyjnym](https://github.com/PeterPorzuczek/nyc311-forecasting-ops).
+Portable deployment and ops tests live in the separate
+[operations repository](https://github.com/PeterPorzuczek/nyc311-forecasting-ops).

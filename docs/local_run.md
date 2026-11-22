@@ -1,23 +1,23 @@
-# Lokalny przebieg sześciu miesięcy
+# Local six-month run
 
-Konfiguracja: `config/local_six_months.json`. Zakres 21.05–20.11.2026
-obejmuje sześć miesięcy kalendarzowych (184 dni), kończąc się dwa dni przed origin.
-Mongo: `localhost:27017/nyc311_forecasting`. Baza została wyczyszczona na jawne
-żądanie użytkownika przed tym importem; zwykłe uruchomienie skryptu jej nie usuwa.
+Configuration: `config/local_six_months.json`. The range May 21–November 20, 2026
+covers six calendar months (184 days), ending two days before the forecast origin.
+MongoDB: `localhost:27017/nyc311_forecasting`. The database was cleared at the user's
+explicit request before this historical import; ordinary script execution does not clear it.
 
 ```sh
 python scripts/run_local.py --run-id nyc311-catboost-6m-20261122 --start-date 2026-05-21 --end-date 2026-11-20
 python scripts/run_local.py --run-id nyc311-catboost-6m-20261122 --start-date 2026-05-21 --end-date 2026-11-20 --resume
 ```
 
-Skrypt przerywa po błędzie etapu. Wznowienie zachowuje checkpoint, kontekst czasu
-oraz snapshot. Nowe obserwacje wymagają nowego ID. Szczegółowe komendy przygotowania
-hosta, poszczególnych etapów oraz testów są w [README](../README.md).
+The script stops when a stage fails. Resuming preserves the checkpoint, time context
+and snapshot. New observations require a new run ID. Host setup, individual stage
+commands and tests are documented in the [README](../README.md).
 
-Pierwsze pobranie używa jednego kompletnego odczytu dnia starszego o co najmniej
-dwa dni. Domyślny profil wymaga dodatkowego odczytu po 12 godzinach. Nie oznacza
-to gwarancji, że dostawca nie wprowadzi późniejszej korekty.
+The initial import accepts one complete read of a day at least two days old.
+The default profile requires another read after 12 hours. Neither policy guarantees
+that the provider will not publish later corrections.
 
-Trwałe modele: `C:/Users/pporzuczek/AppData/Local/nyc311/models`.
-Trwałe raporty: `C:/Users/pporzuczek/AppData/Local/nyc311/runs/nyc311-catboost-6m-20261122`.
-Wyniki i ich ograniczenia: [real_run.md](real_run.md).
+Persistent models on the verified host: `C:/Users/pporzuczek/AppData/Local/nyc311/models`.
+Persistent reports: `C:/Users/pporzuczek/AppData/Local/nyc311/runs/nyc311-catboost-6m-20261122`.
+Results and limitations: [real_run.md](real_run.md).

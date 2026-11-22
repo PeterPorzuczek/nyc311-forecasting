@@ -1,114 +1,122 @@
-# Architektura NYC311
+# NYC311 architecture
 
-## Dane, czas i kompletność
+## Data, time and completeness
 
-Źródłem jest NYC311 od 2020. Tożsamość sprawy: tekstowy unique_key. Nie usuwamy
-różnych zgłoszeń pod wspólnym adresem. Liczymy napływ według lokalnego created_date
-w America/New_York. Zmiana statusu lub closed_date nie zmienia liczby zgłoszeń.
-Korekta daty, dzielnicy albo kategorii zmienia kolejny snapshot/agregat.
+The source is NYC311 from 2020 onward. Request identity is the text `unique_key`.
+Distinct requests at the same address remain distinct. Inflow is counted using local
+`created_date` in America/New_York. Changes to status or closed_date do not alter
+inflow counts. Date, borough or category corrections affect the next snapshot/aggregate.
 
-Logiczny run zamraża origin i target=origin+1. Snapshot zamraża rzeczywisty as_of
-po wszystkich odczytach wejścia. Historyczne dane pobrane teraz nie otrzymują
-fikcyjnej dawnej daty obserwacji. Walidacja retrospective_reconstructed przyjmuje
-jawny lag publikacji; nie odtwarza dokładnie historycznej wiedzy dostawcy.
+A logical run freezes its origin and target=origin+1. A snapshot freezes the actual
+as_of time after all input reads. Historical data fetched now is not assigned a
+fictional historical observation timestamp. `retrospective_reconstructed` validation
+assumes an explicit publication lag; it does not exactly recreate the provider's
+historical knowledge.
 
-API jest pobierane w pełnych, półotwartych lokalnych dniach. Keyset to
-(created_date, unique_key), a dla zmian (:updated_at, unique_key). Nie ma pomijania
-rekordów na końcu dnia ani uznawania limitu strony za kompletność. Powtórzony kursor,
-niezgodny filtr, obiekt błędu i niewłaściwy typ klucza kończą etap błędem.
-429/5xx/transport mają ograniczone retry z backoff i obsługą Retry-After.
+The API is read in complete half-open local days. Keyset pagination uses
+(created_date, unique_key), or (:updated_at, unique_key) for updates. End-of-day records
+are not skipped, and a full page is not treated as a complete day. Repeated cursors,
+filter violations, error objects and incorrect key types fail the stage.
+429/5xx/transport failures receive bounded retries with backoff and Retry-After support.
 
-Pełny odczyt certyfikuje kompletność lokalnego pobrania. Domyślna dojrzałość:
-wiek co najmniej dwa dni, dwa pełne odczyty oddalone 12 godzinami. Pierwszy lokalny
-profil sześciu miesięcy jawnie dopuszcza jeden pełny odczyt dnia starszego o dwa dni.
-To nie gwarantuje ostateczności źródła. Dojrzały pusty dzień daje zero;
-niekompletny lub niepobrany pozostaje brakiem. Dziura wewnątrz historii blokuje
-transformację. Dopuszczone opóźnienie danych maksymalnie siedem dni.
+A complete read certifies local ingestion completeness. Default maturity requires an
+age of at least two days and two full reads separated by 12 hours. The initial local
+six-month profile explicitly accepts one full read of a day at least two days old.
+This does not guarantee source finality. An admitted empty day produces zeros;
+an incomplete/unfetched day remains missing. An internal gap blocks transformation.
+The maximum admitted data staleness is seven days.
 
-Daily obejmuje nowe dni, overlap, strumień zmian, najdawniej uzgadniane starsze
-dni oraz ograniczoną porcję otwartych spraw. Brak rekordu w odpowiedzi nie oznacza
-jego usunięcia. Budżet stron daje partial i wymaga resume tego samego runu.
+Daily ingestion covers new days, overlap, the change stream, older days least recently
+reconciled, and a bounded batch of open requests. Absence from a response does not
+mean deletion. Exhausting the page budget produces a partial result that requires
+resuming the same run.
 
-## Mongo standalone: journal i blokada
+## Standalone MongoDB: journal and locking
 
-Wspólny lease ingestion obejmuje backfill, daily i snapshot. Ma owner, expiry,
-heartbeat i fence. W=1,j=true; nie wymagamy transakcji wielodokumentowych.
+A shared ingestion lease covers backfill, daily ingestion and snapshots. It has an
+owner, expiry, heartbeat and fence. Writes use W=1,j=true; multidocument transactions
+are not required.
 
-1. Niezmienny payload operacji trafia do journal jako prepared.
-2. CAS właściciela/fence dołącza jedną operację pending i zwiększa sequence.
-3. Zmienione wersje trafiają do raw_history przed raw_current.
-4. Pełne zastąpienie raw_current ma filtr starszego write_sequence.
-5. Journal otrzymuje applied; właściciel zwalnia pending przez CAS.
-6. Checkpoint strony przesuwa się dopiero po zapisie całej strony. Pokrycie
-   dnia jest kompletne dopiero po zakończeniu wszystkich stron.
+1. An immutable operation payload enters the journal as prepared.
+2. Owner/fence compare-and-set attaches one pending operation and advances the sequence.
+3. Changed versions enter raw_history before raw_current.
+4. Full raw_current replacement filters for an older write_sequence.
+5. The journal becomes applied; the owner clears pending through compare-and-set.
+6. A page checkpoint advances only after the entire page is written. Day coverage
+   becomes complete only after every page has finished.
 
-Nowy właściciel kończy pending poprzednika przed nową operacją. Replay nie cofa
-nowszej sekwencji ani nie tworzy nowego observed_at. Świeży HTTP to nowa obserwacja.
-Paczki do 250 rekordów i 12 MB BSON mają jeden journal oraz osobne operation_id
-batch_id:index. Powtórzony klucz w paczce jest obsługiwany kolejno, zachowując A→B→A.
-Kolizję upsert przy replay uznajemy za bezpieczną dopiero po sprawdzeniu sekwencji;
-pozostałe błędy i writeConcernErrors propagujemy. Brakujące pola są usuwane przez
-pełne zastąpienie dokumentu; pola techniczne :* nie zmieniają hasha biznesowego.
+A new owner completes its predecessor's pending operation before starting another.
+Replay neither overwrites a newer sequence nor invents a new observed_at timestamp.
+A fresh HTTP response is a new observation. Batches of up to 250 records and 12 MB BSON
+share a journal operation with individual operation_id values of batch_id:index.
+Repeated keys within a batch are processed sequentially, preserving A→B→A.
+Replay upsert collisions are considered safe only after sequence verification;
+other errors and writeConcernErrors propagate. Full replacement removes missing
+fields; technical :* fields do not affect the business-content hash.
 
-Snapshot kopiuje ograniczone okno referencji unique_key+revision i pochodnych,
-nie wczytuje całej surowej bazy do DataFrame. Niedokończona kopia ma oddzielną
-generację i nie jest publikowana. Agregacja Mongo sprawdza zachowanie liczności.
-Pochodne mają dataset_id i nie nadpisują poprzedniego snapshotu. Agregaty oraz
-cechy zapisujemy w ograniczonych paczkach przez ten sam sprawdzony journal.
+Snapshots copy a bounded window of unique_key+revision references and derived fields;
+they do not load the entire raw database into a DataFrame. Unfinished copies have a
+separate generation and are not published. MongoDB aggregation checks count preservation.
+Derived data has its own dataset_id and does not overwrite previous snapshots.
+Aggregates and features are written in bounded batches through the same journal.
 
-## Jeden wspólny model
+## One shared model
 
-Kandydaci: seasonal_naive, weekday_mean4, catboost_poisson. Dwa pierwsze to proste
-reguły tygodniowe. CatBoost jest jednym modelem dla wszystkich grup, z Poisson,
-CPU, ustalonym seed i naturalnymi kategoriami borough/complaint_type_group.
-Nie ma osobnych dopasowań modeli do każdej serii ani modelu korekty błędów.
+Candidates include seasonal_naive, weekday_mean4 and a global CatBoost model. The first
+two are weekly rules. The original CatBoost profile uses Poisson loss; the tuned
+production candidate uses MAE with an offset. Both use CPU, a fixed seed and native
+borough/complaint_type_group categories. There are no separate fits per series.
+See [the frozen tuning report](catboost_tuning.md) for the later configuration.
 
-Cechy numeryczne wykorzystują tylko dane do cutoff. Okna 7/28 dni kończą się na
-cutoff; opóźnienia 7/14/21/28 odnoszą się do target. Dostępność okien jest jawna.
-Kalendarz target i znane święta nie wymagają przyszłych pomiarów. Brakujące cechy
-pozostają NaN, a etykiety nie są imputowane. Wiersze treningowe mają min. 28 dni
-wcześniejszej historii w profilu produkcyjnym. Kategorie nie są ręcznie kodowane
-one-hot. has_time=True zachowuje chronologiczny porządek danych uczących.
+Numeric features use data only through the cutoff. The 7/28-day windows end at that
+cutoff; 7/14/21/28-day lags are relative to the target. Window availability is explicit.
+Target-calendar values and known holidays require no future measurements. Missing
+features remain NaN; labels are not imputed. Production training rows require at least
+28 days of earlier counts. Categories are not manually one-hot encoded.
+`has_time=True` preserves chronological training order.
 
-Train/validation/predict używają tego samego FeatureEngineer. Walidacja dzieli
-całe daty: trzy części po 14 dni, później holdout 28 dni. Dla target T dostępne
-są etykiety do T−3 przy maturity_days=2. Model jest refitowany co siedem dni;
-pomiędzy refitami cechy korzystają z nowszych dostępnych obserwacji. Nie wykorzystuje
-się holdoutu do early stopping, strojenia ani wyboru zwycięzcy.
+Training, validation and prediction use the same FeatureEngineer. Validation partitions
+whole dates into three 14-day folds followed by a 28-day holdout. For target T, labels
+through T−3 are available when maturity_days=2. Models refit every seven days; features
+between refits may use newer observations as they become available. Holdout data is
+not used for early stopping or parameter tuning. Regular production selection uses
+validation results.
 
-Wybór minimalizuje MAE publikowanych wyników, z deterministycznym rozstrzyganiem
-remisów i wymaganiem 2% przewagi CatBoost nad najlepszym baseline'em. Błąd kandydata
-jest raportowany, nie ukrywany. Za krótka historia prowadzi do jawnego baseline'u;
-brak poprawnego baseline'u blokuje publikację. Holdout wybranego modelu oraz
-baseline'u jest raportowany po zamrożeniu wyboru. Dane nie są automatycznie
-przycinane po zmianie trendu; diagnostyka opisuje poziom, zera i zmianę średniej.
+Selection minimizes MAE of published counts, breaks ties deterministically and requires
+CatBoost to improve on the best baseline by at least 2%. Candidate failures are reported.
+Short history produces an explicit baseline fallback; no valid baseline blocks publication.
+The chosen model and baseline are evaluated on the holdout after selection is frozen.
+History is not automatically shortened after a trend change; diagnostics describe
+levels, zero counts and mean shifts.
 
-## Wynik całkowity i publikacja
+## Integer output and publication
 
-Poisson.predict z prediction_type=Exponent zwraca expected_count w skali średniej;
-nie eksponentujemy go ponownie. Funkcja integer_counts sprawdza nieujemność,
-skończoność i zakres, potem stosuje floor(mean+0.5). Ten sam kontrakt obowiązuje
-baseline'y, walidację, holdout oraz publikację. y_pred w Mongo jest liczbą całkowitą.
-expected_count pozostaje oddzielnym polem technicznym. CSV i interfejs udostępniają
-całkowite prognozy; suma miasta to suma tych wierszy. Błędy MAE/WAPE mogą być ułamkowe.
+Poisson prediction with prediction_type=Exponent returns expected_count on the mean
+scale and must not be exponentiated again. The offset implementation combines raw
+margin and baseline before applying the link exactly once. `integer_counts` checks
+nonnegativity, finiteness and range, then applies floor(mean+0.5). The same contract
+applies to baselines, validation, holdout and publication. MongoDB stores y_pred as an
+integer; expected_count remains a separate technical field. CSV and the UI expose
+integer forecasts. The city total sums those rows. MAE/WAPE may be fractional.
 
-Model ma hash artefaktu, wersje bibliotek, cech, konfiguracji i kodu wykonania.
-Rzeczywista prognoza musi przejść roundtrip pliku modelu przed publikacją.
-Wyniki są rozdzielone na modele, metadane przebiegu i 36 dokumentów forecastów.
-Completed pojawia się po komplecie zapisów oraz kontroli zegara aplikacji i Mongo
-przed lokalną północą target. Czytelnik pokazuje wyłącznie completed.
+Models record artifact hashes and library, feature, configuration and code versions.
+The actual target forecast must survive a model-file serialization roundtrip before
+publication. Models, run metadata and 36 forecast documents are stored separately.
+Completed status appears only after all writes and checks of application/MongoDB clocks
+before the target's local midnight. Readers expose only completed runs.
 
-Evaluate dopisuje wersjonowane oceny dopiero po uzyskaniu dojrzałych etykiet;
-nie zmienia oryginalnej prognozy. Powtórzenie zapisu nie mnoży wyników.
+Evaluation appends versioned results once mature labels exist. It does not modify
+the original forecast. Repeating a write does not duplicate evaluations.
 
-## Wznowienie i trwałość
+## Resume and durability
 
-Po błędzie HTTP/Mongo wznowienie używa tego samego run_id, config i parametrów.
-Najpierw odtwarza journal, potem checkpoint. Ukończonego snapshotu nie pobiera
-ponownie. Po częściowym transform/prediction wznawia etap z tym samym input manifest.
-Kody wyjścia: 0 sukces/no-op, 2 konfiguracja, 3 źródło/Mongo/lease,
-4 jakość/partial, 5 modelowanie/publikacja. Kolejny etap wymaga completed wejścia.
+After an HTTP/MongoDB failure, resume uses the same run_id, configuration and parameters.
+It recovers the journal before the checkpoint. Completed snapshots are not fetched again.
+Partial transformation/prediction resumes with the same input manifest.
+Exit codes: 0 success/no-op, 2 configuration, 3 source/MongoDB/lease,
+4 quality/partial, 5 modeling/publication. Each stage requires completed input.
 
-Mongo, modele i raporty są poza workspace. Sekrety są w env/credentials;
-nie w argumentach, config_hash ani logach. Testy używają własnych baz nyc311_test_*.
-Restart test uruchamia własny natywny mongod, nie zatrzymuje usługi użytkownika.
+MongoDB, models and reports live outside the workspace. Secrets come from environment
+variables/credentials, not arguments, config hashes or logs. Tests use isolated
+nyc311_test_* databases. The restart test owns a separate native mongod and does not
+stop the user's service.

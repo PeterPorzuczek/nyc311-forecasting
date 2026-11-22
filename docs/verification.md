@@ -1,42 +1,44 @@
-# Weryfikacja CatBoost — 2026-11-22
+# CatBoost verification — November 22, 2026
 
-Windows, CPython 3.12.3, CatBoost 1.2.10, MongoDB standalone 8.2.6.
-Pełny pytest po zmianach: **60 passed, 0 failed, 0 errors, 0 skipped**, 108,35 s.
-Raport: artifacts/catboost-full-junit.xml; log: artifacts/catboost-full-tests.log.
-Ruff i pip check przeszły bez błędów. Mapa scenariuszy: acceptance.md.
+Environment: Windows, CPython 3.12.3, CatBoost 1.2.10, MongoDB standalone 8.2.6.
+Full pytest run after the changes: **60 passed, 0 failed, 0 errors, 0 skipped**, 108.35 seconds.
+Report: `artifacts/catboost-full-junit.xml`; log: `artifacts/catboost-full-tests.log`.
+Ruff and pip check passed. Scenario map: [acceptance.md](acceptance.md).
 
-Testy obejmują rzeczywisty Mongo, restart osobnego mongod, pełny fixture HTTP
-→ CLI → trzy kandydatury → całkowite prognozy i wznowienie bez duplikatów.
-Sprawdzają także Poissona, kategorie, serializację, zero/brak danych, przyczynowość
-cech oraz metryki publikowanych wartości. Fixture używa tylko własnych losowych
-baz nyc311_test_*. Nie zatrzymuje usługi MongoDB użytkownika.
+Tests cover real MongoDB, restarting an isolated mongod, the complete HTTP fixture
+→ CLI → three candidates → integer forecasts flow, and resuming without duplicates.
+They also check Poisson scaling, categories, serialization, zeros vs missing data,
+feature causality and metrics computed on published values. Fixtures use only their
+own randomly named `nyc311_test_*` databases and do not stop the user's MongoDB service.
 
-Wyniki danych rzeczywistych są osobno w real_run.md. Nie wykonano wdrożenia
-na Jenkinsie ani Linux. Walidacja nie odtwarza historycznych snapshotów wiedzy.
+Real-data results are in [real_run.md](real_run.md). Jenkins and Linux deployment had
+not been exercised at this initial stage. Validation does not recreate historical
+knowledge snapshots.
 
-Dodatkowy test stałych poziomów 100 i 3000 sprawdza zgodność skali oraz odporność
-cech na dodatkowy dzień opóźnienia danych. Usunięto krótkie opóźnienia względem
-target; ostatnie dni są liczone względem rzeczywistego cutoff.
+An additional test with constant levels of 100 and 3,000 checks scale consistency
+and feature robustness to an extra day of data latency. Short target-relative lags
+were removed; recent days are measured relative to the actual cutoff.
 
-Zapis paczkami danych pochodnych ma osobny test przerwania po częściowej publikacji
-cech i ponowienia bez duplikacji. Zbiór nie jest publikowany przed kompletem zapisów.
+Batched derived-data writes have a separate test for interruption after partial
+feature publication and retry without duplicates. A dataset is not published until
+all writes have completed.
 
-Podczas rzeczywistego backfillu API przerwało transfer (`ChunkedEncodingError`).
-Dodano ograniczone ponawianie identycznego żądania. Dwa nowe testy potwierdzają
-odzyskanie pełnej strony oraz błąd po wyczerpaniu prób — nigdy fałszywy pusty dzień.
-Przebieg wznowiono z checkpointu po 113 kompletnych dniach, bez czyszczenia danych.
+During the real backfill, the API interrupted a transfer (`ChunkedEncodingError`).
+Bounded retries of the identical request were added. Two new tests verify recovery
+of the full page and failure after exhausting attempts, never a false empty day.
+The run resumed from its checkpoint after 113 complete days without clearing data.
 
-## Aktualizacja 22.11.2026 — tuning i automatyzacja
+## November 22, 2026 update — tuning and automation
 
-- `ruff check .`: poprawnie.
-- Pełny zestaw na natywnym MongoDB: **72 passed**, 127,73 s, bez pominięć.
-- Raport: `artifacts/automation-final-junit.xml`.
-- Testy świeżości pokrycia: kompletny snapshot daje zero API, następny dzień, luka,
-  częściowe pokrycie lub nowa wersja danych unieważniają skrót.
-- Chwilowa blokada pliku Windows wykryta w pierwszym przebiegu została naprawiona
-  ograniczonym ponawianiem atomowego rename; trwały błąd dostępu nadal kończy operację błędem.
-- [Strojenie CatBoost](catboost_tuning.md): 20 prób bez odczytu holdoutu, zamrożenie
-  finalisty, końcowa ocena i zachowanie baseline zgodnie z progiem 2%.
-- Bieżące wdrożenie Jenkins jest dokumentowane w osobnym repozytorium
+- `ruff check .`: passed.
+- Complete suite against native MongoDB: **72 passed**, 127.73 seconds, no skips.
+- Report: `artifacts/automation-final-junit.xml`.
+- Coverage freshness tests: a complete snapshot requires zero API requests; the next
+  day, a gap, partial coverage or a new data revision invalidates that shortcut.
+- A transient Windows file lock found in the first run was handled with bounded
+  retries of atomic rename. Persistent access failures still fail the operation.
+- [CatBoost tuning](catboost_tuning.md): 20 trials without reading holdout rows,
+  a frozen finalist, final evaluation and retention of the baseline under the 2% rule.
+- Current Jenkins deployment is documented in
   [nyc311-forecasting-ops](https://github.com/PeterPorzuczek/nyc311-forecasting-ops).
-  Wcześniejsze stwierdzenia o braku testów Jenkinsa opisują historyczny pierwszy run.
+  Earlier statements about Jenkins not being tested describe the initial historical run.
