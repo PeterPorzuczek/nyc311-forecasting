@@ -1,4 +1,3 @@
-
 import pandas as pd
 import pytest
 
@@ -74,7 +73,7 @@ def test_empty_mature_days_snapshot_corrections_and_resume(mongo, config):
 def test_immature_incomplete_missing_are_not_zeros(mongo, config):
     api = FixtureAPI([], config.page_size)
     ingestion = Ingestor(mongo, config, api).run("missing", "a", "backfill", "2026-11-01", "2026-11-03", purpose="backtest")
-    # Snapshot coverage has all three failure cases. No targets may be fabricated.
+
     for d, patch in [("2026-11-01", {"ingestion_complete": False}), ("2026-11-02", {"data_maturity_status": "immature"})]:
         mongo.db.snapshot_coverage.update_one({"snapshot_id": ingestion["snapshot_id"], "date": d}, {"$set": patch})
     mongo.db.snapshot_coverage.delete_one({"snapshot_id": ingestion["snapshot_id"], "date": "2026-11-03"})

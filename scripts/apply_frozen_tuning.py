@@ -1,4 +1,3 @@
-"""Apply an already evaluated tuning decision through the existing pipeline."""
 from contextlib import closing
 import hashlib
 import json
@@ -10,15 +9,15 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from load.mongo_client import MongoDBHandler  # noqa: E402
-from models.budget import bounded, fit_model  # noqa: E402
-from models.output import ROUNDING_POLICY  # noqa: E402
-from models.validation import candidate_names  # noqa: E402
-from pipeline.common import Config, artifact_dir, digest, ensure_future, git_commit, load_config, utcnow, write_json  # noqa: E402
-from pipeline.manifests import init_run, save_manifest, stage_manifest  # noqa: E402
-from pipeline.prediction import Predictor, save_model  # noqa: E402
-from pipeline.evaluation import evaluate  # noqa: E402
-from transform.dataset_builder import DatasetBuilder  # noqa: E402
+from load.mongo_client import MongoDBHandler
+from models.budget import bounded, fit_model
+from models.output import ROUNDING_POLICY
+from models.validation import candidate_names
+from pipeline.common import Config, artifact_dir, digest, ensure_future, git_commit, load_config, utcnow, write_json
+from pipeline.manifests import init_run, save_manifest, stage_manifest
+from pipeline.prediction import Predictor, save_model
+from pipeline.evaluation import evaluate
+from transform.dataset_builder import DatasetBuilder
 
 
 def main():

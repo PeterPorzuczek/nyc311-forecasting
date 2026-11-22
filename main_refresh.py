@@ -1,4 +1,3 @@
-"""Refresh current source data or publish a forecast from an admitted snapshot."""
 import argparse
 from contextlib import closing
 from uuid import uuid4

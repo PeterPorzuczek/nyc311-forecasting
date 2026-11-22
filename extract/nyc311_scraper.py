@@ -1,4 +1,3 @@
-"""Socrata adapter with a persistent Session and bounded HTTP retries."""
 from __future__ import annotations
 
 import os
@@ -97,7 +96,7 @@ class NYC311Scraper:
         previous = self._pair(stream, cursor) if cursor else None
         for row in rows:
             if not isinstance(row.get("unique_key"), str) or not row.get(field):
-                # Carry the malformed row for quarantine; never certify the day.
+
                 error = APIError("Unpageable source record: missing identity/timestamp")
                 error.bad_record = row
                 raise error

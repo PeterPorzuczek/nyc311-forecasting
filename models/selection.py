@@ -1,4 +1,3 @@
-"""Deterministic selection on published whole-count validation errors."""
 from models.validation import CANDIDATES, candidate_names
 from pipeline.common import ModelingError
 

@@ -1,4 +1,3 @@
-"""Open holdout only after selection is frozen; never tune from its result."""
 from contextlib import closing
 import hashlib
 import json
@@ -8,13 +7,13 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import pandas as pd  # noqa: E402
+import pandas as pd
 
-from load.mongo_client import MongoDBHandler  # noqa: E402
-from models.tuning import score_frame  # noqa: E402
-from models.validation import validate_candidate  # noqa: E402
-from pipeline.common import Config, digest, load_config, utcnow, write_json  # noqa: E402
-from transform.feature_engineer import FeatureEngineer  # noqa: E402
+from load.mongo_client import MongoDBHandler
+from models.tuning import score_frame
+from models.validation import validate_candidate
+from pipeline.common import Config, digest, load_config, utcnow, write_json
+from transform.feature_engineer import FeatureEngineer
 
 
 def main():

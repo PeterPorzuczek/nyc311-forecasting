@@ -1,4 +1,3 @@
-"""One shared, categorical CatBoost Poisson model for the complete panel."""
 import numpy as np
 from catboost import CatBoostRegressor, Pool
 
@@ -7,7 +6,7 @@ from transform.feature_engineer import FeatureEngineer, CATEGORICAL, GROUP
 
 
 class CPUCountRegressor(CatBoostRegressor):
-    """CatBoost's automatic post-fit importance otherwise defaults to all CPUs."""
+
 
     def get_feature_importance(self, *args, **kwargs):
         kwargs.setdefault("thread_count", self.get_param("thread_count"))
@@ -71,8 +70,8 @@ class GlobalCountModel:
             return np.zeros(len(frame))
         matrix = self.matrix(frame)[self.columns]
         margin = np.asarray(self.model.predict(matrix, prediction_type="RawFormulaVal", thread_count=self.cfg.cpu_threads), dtype=float)
-        # Pool baselines initialize training, but are supplied explicitly again
-        # at inference. Apply the link once, to the complete formula.
+
+
         margin += self.offset(frame)
         result = np.exp(margin) if self.cfg.catboost_loss == "Poisson" else np.maximum(margin, 0)
         if not np.isfinite(result).all() or (result < 0).any():

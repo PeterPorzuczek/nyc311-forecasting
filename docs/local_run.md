@@ -5,9 +5,9 @@ obejmuje sześć miesięcy kalendarzowych (184 dni), kończąc się dwa dni prze
 Mongo: `localhost:27017/nyc311_forecasting`. Baza została wyczyszczona na jawne
 żądanie użytkownika przed tym importem; zwykłe uruchomienie skryptu jej nie usuwa.
 
-```powershell
-.\scripts\run_local.ps1 -RunId nyc311-catboost-6m-20261122 -StartDate 2026-05-21 -EndDate 2026-11-20
-.\scripts\run_local.ps1 -RunId nyc311-catboost-6m-20261122 -StartDate 2026-05-21 -EndDate 2026-11-20 -Resume
+```sh
+python scripts/run_local.py --run-id nyc311-catboost-6m-20261122 --start-date 2026-05-21 --end-date 2026-11-20
+python scripts/run_local.py --run-id nyc311-catboost-6m-20261122 --start-date 2026-05-21 --end-date 2026-11-20 --resume
 ```
 
 Skrypt przerywa po błędzie etapu. Wznowienie zachowuje checkpoint, kontekst czasu

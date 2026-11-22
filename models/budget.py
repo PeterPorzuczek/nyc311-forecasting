@@ -1,4 +1,3 @@
-"""Hard time budget using owned native CPU worker processes, on Linux/Windows."""
 import multiprocessing as mp
 import os
 import pickle

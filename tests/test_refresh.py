@@ -1,4 +1,3 @@
-"""Freshness must distinguish certified empty days from missing/partial imports."""
 from datetime import timedelta
 
 import pytest

@@ -1,4 +1,3 @@
-"""Idempotent daily refresh, independent of any scheduler or deployment tool."""
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
@@ -7,11 +6,11 @@ from pipeline.manifests import init_run, save_manifest, stage_manifest
 
 
 def current_snapshot(store, cfg, now=None):
-    """Certify a same-business-day, complete, mature snapshot without API calls.
 
-    A partially refreshed or revised source invalidates the no-op. On the next
-    business day the normal importer runs its bounded reconciliation again.
-    """
+
+
+
+
     today = (now or utcnow()).astimezone(ZoneInfo(cfg.business_timezone)).date()
     end = (today - timedelta(days=max(cfg.maturity_days, cfg.source_completed_lag_days))).isoformat()
     state = store.db.ingestion_state.find_one({"_id": "created", "source": cfg.source})
@@ -57,8 +56,8 @@ def refresh_model(store, cfg, run_id, attempt_id, policy="auto"):
     from pipeline.prediction import Predictor
     from pipeline.evaluation import evaluate
     from transform.dataset_builder import DatasetBuilder
-    # Import and snapshot fork cannot race a source revision. Modeling subsequently
-    # reads only the frozen snapshot, so it does not need the ingestion lock.
+
+
     with store.lease("ingestion", attempt_id) as lease:
         snap = current_snapshot(store, cfg)
         if not snap:
@@ -79,7 +78,7 @@ def refresh_model(store, cfg, run_id, attempt_id, policy="auto"):
     dataset_id = digest([snap["_id"], cfg.hash, cfg.feature_schema_version])
     cached = store.db.dataset_manifests.find_one({"_id": dataset_id, "status": "completed"})
     if cached:
-        # Reuse immutable materialized data. Only the new run's lineage changes.
+
         dataset = stage_manifest(context, attempt_id, "dataset", "completed", dataset_id=dataset_id,
             input_manifest_ids=[ingestion["_id"]], quality_checks=cached["quality_checks"],
             data_through_date=cached["data_through_date"], start_date=cached["start_date"],

@@ -1,4 +1,3 @@
-"""The same deterministic whole-count decision in validation and publication."""
 import numpy as np
 
 from pipeline.common import ModelingError

@@ -1,4 +1,3 @@
-"""Deterministic fixture source; only the smoke server handles actual HTTP."""
 import json
 import re
 import threading

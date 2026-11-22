@@ -1,4 +1,3 @@
-"""Shared, secret-free CLI; nonzero exit codes are part of the pipeline contract."""
 import argparse
 import os
 from uuid import uuid4
@@ -61,7 +60,7 @@ def entry(stage, argv=None):
             raise ConfigError("--start-date or START_DATE is required")
         if getattr(args, "start", None) and getattr(args, "end_date", None) and day(args.start) > day(args.end_date):
             raise ConfigError("start-date must not exceed end-date")
-        # Dry-run is strictly read-only, including indexes and local artifacts.
+
         if args.dry_run:
             log("dry_run_plan", args.run_id, args.attempt_id, stage, config_hash=cfg.hash,
                 details={k: v for k, v in vars(args).items() if k not in ("config",)}, writes=False)
@@ -104,7 +103,7 @@ def entry(stage, argv=None):
         log("stage_failed", args.run_id, args.attempt_id, stage, "ERROR", error=type(exc).__name__, message=str(exc), exit_code=exc.code)
         return exc.code
     except PyMongoError as exc:
-        # Driver messages may contain URIs/credentials. Report safe type only.
+
         log("stage_failed", args.run_id, args.attempt_id, stage, "ERROR", error=type(exc).__name__, exit_code=3)
         return 3
     except (OSError, ValueError, KeyError) as exc:

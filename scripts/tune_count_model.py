@@ -1,4 +1,3 @@
-"""Run a frozen experiment grid without fetching any holdout labels."""
 import json
 import hashlib
 from dataclasses import replace
@@ -9,12 +8,12 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import pandas as pd  # noqa: E402
+import pandas as pd
 
-from load.mongo_client import MongoDBHandler  # noqa: E402
-from models.tuning import score_frame, trial_config, trial_grid  # noqa: E402
-from pipeline.common import digest, git_commit, load_config, utcnow, write_json  # noqa: E402
-from transform.feature_engineer import FeatureEngineer  # noqa: E402
+from load.mongo_client import MongoDBHandler
+from models.tuning import score_frame, trial_config, trial_grid
+from pipeline.common import digest, git_commit, load_config, utcnow, write_json
+from transform.feature_engineer import FeatureEngineer
 
 
 def main():
@@ -46,7 +45,7 @@ def main():
         return
     with closing(MongoDBHandler(cfg)) as store:
         source = store.db.prediction_results.find_one({"_id": source_run, "status": "completed"})
-        # Exclude holdout at the database query, not only after loading it.
+
         panel = pd.DataFrame(store.db.daily_counts.find({"dataset_id": source["dataset_id"], "date": {"$lte": end}},
                            {"_id": 0, "date": 1, "borough": 1, "complaint_type_group": 1, "request_count": 1}))
         baseline = store.db.model_runs.find_one({"run_id": source_run, "candidate": "weekday_mean4", "status": "ok"})["metrics"]["mae"]

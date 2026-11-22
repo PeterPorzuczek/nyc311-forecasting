@@ -1,4 +1,3 @@
-"""Causal calendar, category and count features shared by train and forecast."""
 from datetime import timedelta
 from functools import lru_cache
 
@@ -72,8 +71,8 @@ class FeatureEngineer:
                 row["same_weekday_trend"] = ((np.mean(same4[-2:]) - np.mean(same4[:2])) / (row["same_weekday_mean"] + 1)
                                                if len(same4) == 4 else np.nan)
                 row["level_ratio_7_28"] = (row["rolling_mean_7"] + 1) / (row["rolling_mean_28"] + 1)
-                # Compare each recent day with *its own* previous weekdays.
-                # This separates recent growth from the weekday composition.
+
+
                 ratios = []
                 for i in range(14):
                     recent_day = through - timedelta(days=i)

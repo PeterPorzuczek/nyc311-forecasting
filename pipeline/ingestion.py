@@ -1,4 +1,3 @@
-"""Shared daily/backfill ingestion with bounded change stream and reconciliation."""
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
@@ -33,8 +32,8 @@ class Ingestor:
             self.supports_updates = plan["updates"]["supported"]
             self.budget = cfg.daily_page_budget if mode == "daily" else None
             if context.get("snapshot_id"):
-                # Snapshot/context already committed, but reporting crashed. Do
-                # not re-read the API or mutate coverage after the frozen cutoff.
+
+
                 summary = self.summary(plan, "completed")
                 manifest = stage_manifest(context, attempt_id, "ingestion", "completed",
                     ranges={"start": plan["start"], "end": plan["end"]}, counters=summary,
@@ -54,8 +53,8 @@ class Ingestor:
                     first_date = min(state.get("start_date", plan["start"]), plan["start"])
                     expected = day(first_date)
                     through = (expected - timedelta(days=1)).isoformat()
-                    # Disjoint manual backfills must not advance daily over an
-                    # unimported hole just because another range ends later.
+
+
                     for covered in self.db.dataset_coverage.find({"date": {"$gte": first_date}},
                                                                   {"date": 1, "ingestion_complete": 1}).sort("date", 1):
                         if covered["date"] != expected.isoformat() or not covered.get("ingestion_complete"):
@@ -80,7 +79,7 @@ class Ingestor:
                 status, error = "failed", {"type": type(exc).__name__, "message": str(exc) if isinstance(exc, (ConfigError, QualityError, APIError)) else "Ingestion failed; see exception type"}
                 raise
             finally:
-                # Do not hide an original DB/lease exception with error-reporting failure.
+
                 try:
                     summary = self.summary(plan, status)
                     manifest = stage_manifest(context, attempt_id, "ingestion", status, ranges={"start": plan["start"], "end": plan["end"]},
@@ -123,8 +122,8 @@ class Ingestor:
             lower, upper = update_state["lower"], update_state["upper"]
             cursor = update_state.get("cursor")
         else:
-            # First daily starts at the oldest local observation, not historical
-            # created_date. Earlier unknown revisions remain reconciliation work.
+
+
             oldest = self.db.raw_current.find_one({}, sort=[("first_seen_at", 1)])
             base = instant(update_state["upper"]) if update_state else oldest["first_seen_at"] if oldest else context["started_at"]
             lower = (base - timedelta(seconds=cfg.update_overlap_seconds)).isoformat()
@@ -151,10 +150,10 @@ class Ingestor:
             if coverage.get("ingestion_complete"):
                 return True
             if coverage.get("pending_run_id") != self.run_id:
-                # Another incomplete refresh intervened. An old checkpoint is
-                # not a new full read; perform a fresh bounded read of the day.
+
+
                 cp = None
-        # A currently partial refresh cannot certify a day as complete.
+
         self.lease.commit("dataset_coverage", value, {**coverage, "ingestion_complete": False, "pending_run_id": self.run_id})
         complete = self.read_range(key, "created", low, high, cp)
         if not complete:
@@ -192,8 +191,8 @@ class Ingestor:
                     self.store.observe(exc.bad_record, self.run_id, self.lease)
                 raise
             self.pages += 1
-            # Every HTTP response is a new observation. Replays happen only inside
-            # the durable journal, never with a fabricated earlier observed_at.
+
+
             observed_at = utcnow()
             counters = dict(cp["counters"])
             results = self.store.bulk_upsert_documents(rows, self.run_id, self.lease, observed_at)
@@ -249,8 +248,8 @@ class Ingestor:
             for missing_key in missing:
                 current = self.db.raw_current.find_one({"_id": missing_key})
                 if current:
-                    # Rotate missing open cases too, without claiming we saw a
-                    # source version or deleting a case absent from one response.
+
+
                     self.lease.commit("raw_current", missing_key, {**current, "last_checked_at": utcnow(),
                                       "last_lookup_result": "not_returned"})
             self.lease.commit("checkpoints", key, {"run_id": self.run_id, "stream": "open", "state": "completed",
@@ -267,8 +266,8 @@ class Ingestor:
                 counts[key] = counts.get(key, 0) + value
             if cp["state"] != "completed":
                 incomplete.append(cp["_id"])
-        # Business-change counts come from durable transitions, including a
-        # response committed before a crash preceding its page checkpoint.
+
+
         counts["inserted"] = self.db.raw_history.count_documents({"ingestion_run_id": self.run_id, "revision": 1})
         counts["source_changed"] = self.db.raw_history.count_documents({"ingestion_run_id": self.run_id, "revision": {"$gt": 1}})
         counts["quarantined"] = self.db.quarantine.count_documents({"ingestion_run_id": self.run_id})

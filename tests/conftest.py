@@ -48,7 +48,7 @@ def mongo(config, tmp_path, monkeypatch):
     try:
         yield handler
     finally:
-        # Only this fixture's random database. Never enumerate/drop application DBs.
+
         assert handler.db.name == own_name
         safe_test_database(own_name)
         handler.client.drop_database(own_name)

@@ -1,4 +1,3 @@
-"""Selection, holdout, persistent artifacts and atomic logical publication."""
 import hashlib
 import importlib.metadata
 import os
@@ -81,7 +80,7 @@ class Predictor:
                 export_manifest(previous, output)
                 return previous
             if existing and existing["status"] == "completed":
-                # A crash after publication but before the small manifest write.
+
                 manifest = stage_manifest(context, attempt_id, "prediction", "completed", **existing["manifest_values"])
                 save_manifest(self.store, manifest, lease, output)
                 return manifest
@@ -149,7 +148,7 @@ class Predictor:
                        "fallback_reason": fallback_reason, "purpose": context["purpose"]}
                 lease.commit("forecasts", key, row)
                 rows.append(row)
-            # A long write cannot publish a run which crossed into its target day.
+
             ensure_future(context)
             if self.db.forecasts.count_documents({"forecast_run_id": run_id}) != len(cfg.groups):
                 raise ModelingError("Incomplete publication")
@@ -190,7 +189,7 @@ class Predictor:
                     report = {"candidate": name, "status": "failed", "error": str(exc)}
                 records = report.pop("records", [])
                 report_id = digest([run_id, name])
-                # Detailed validation rows stay out of run documents.
+
                 write_json(directory / (name + "_validation.json"), {"predictions": records})
                 lease.commit("model_runs", report_id, {**report, "run_id": run_id,
                              "artifact": str(directory / (name + "_validation.json"))})
@@ -203,8 +202,8 @@ class Predictor:
                 holdout_records = holdout_result.pop("records", [])
                 write_json(directory / "holdout_predictions.json", holdout_records)
             except ModelingError as exc:
-                # Holdout is reporting only; never switch to a better scoring
-                # holdout candidate. A failed chosen family blocks publication.
+
+
                 raise ModelingError("Chosen model failed final holdout: " + str(exc)) from exc
         else:
             winner = "seasonal_naive"
@@ -217,7 +216,7 @@ class Predictor:
             reports = [{"candidate": name, "status": "not_evaluated", "reason": "short_history"} for name in candidates]
         baseline_holdout = holdout_result
         if folds and winner != selection["baseline"]:
-            # Reporting only: the winner is frozen before either holdout result.
+
             baseline_holdout = bounded(validate_candidate, (selection["baseline"], panel, cfg, holdout), cfg)
             baseline_holdout.pop("records", None)
         model = bounded(fit_model, (winner, panel, cfg), cfg)
@@ -236,7 +235,7 @@ class Predictor:
                     "feature_importance": getattr(model, "feature_importance", {}),
                     "scope": "one_shared_model_for_all_groups"}
         metadata["composition"] = {"scope": "global_panel", "component": winner, "groups": len(cfg.groups)}
-        # Serialize roundtrip is checked on the actual target before publishing.
+
         restored = load_model(metadata, cfg)
         if not np.allclose(model.predict(panel, context["target_date"], dataset["data_through_date"]),
                            restored.predict(panel, context["target_date"], dataset["data_through_date"]), rtol=1e-7, atol=1e-7):

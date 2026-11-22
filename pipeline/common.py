@@ -1,4 +1,3 @@
-"""Configuration, clocks, identifiers and small, atomic JSON artifacts."""
 from __future__ import annotations
 
 import hashlib
@@ -40,7 +39,7 @@ class LeaseLost(PipelineError):
 
 
 def utcnow():
-    # Mongo stores milliseconds. Use identical precision for CAS and replay.
+
     now = datetime.now(UTC)
     return now.replace(microsecond=(now.microsecond // 1000) * 1000)
 
@@ -69,7 +68,7 @@ def instant(value):
 
 def local_created_date(value, tz="America/New_York"):
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    # Socrata floating timestamp: a local wall clock, including both DST folds.
+
     if parsed.tzinfo is not None:
         parsed = parsed.astimezone(ZoneInfo(tz))
     return parsed.date().isoformat()
@@ -193,7 +192,7 @@ class Config:
     @property
     def hash(self):
         data = asdict(self)
-        # Preserve compatibility of already published v2 configurations.
+
         for key, default in (("catboost_loss", "Poisson"), ("catboost_feature_set", "legacy"), ("catboost_offset", False)):
             if data[key] == default:
                 del data[key]
@@ -206,7 +205,7 @@ class Config:
 
 
 def load_config(path=None):
-    # Deliberately small dotenv reader; env/Jenkins always wins. No expansion/eval.
+
     env_file = ROOT / ".env"
     if env_file.exists():
         for line in env_file.read_text(encoding="utf-8-sig").splitlines():

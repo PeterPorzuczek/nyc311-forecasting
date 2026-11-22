@@ -1,4 +1,3 @@
-# Python 3.12; exact locally verified CPU runtime.
 catboost==1.2.10
 certifi==2026.11.20
 charset-normalizer==3.5.2
