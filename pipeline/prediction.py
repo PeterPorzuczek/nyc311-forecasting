@@ -125,6 +125,7 @@ class Predictor:
                 write_json(directory / "model_comparison.json", {"reused_from": metadata["selection_run_id"], "reports": prior_reports})
                 pd.DataFrame([{"candidate": r["candidate"], "status": r["status"], **r.get("metrics", {})}
                               for r in prior_reports]).to_csv(directory / "model_comparison.csv", index=False)
+            self.diagnose(panel, run_id, lease, directory)
             lease.check()
             predictions = model.predict(panel, context["target_date"], dataset["data_through_date"])
             if len(predictions) != len(cfg.groups) or not np.isfinite(predictions).all() or (predictions < 0).any():
@@ -241,14 +242,6 @@ class Predictor:
                            restored.predict(panel, context["target_date"], dataset["data_through_date"]), rtol=1e-7, atol=1e-7):
             raise ModelingError("Model serialization changed forecasts")
         lease.commit("models", model_id, metadata)
-        diagnostics = []
-        for (area, cat), series in panel.groupby(["borough", "complaint_type_group"], sort=True):
-            diagnostics.append({"borough": area, "complaint_type_group": cat,
-                                "counts": QuantDiagnostics.describe_counts(series.request_count),
-                                "stability": StabilityManager().diagnose(series.request_count)})
-        write_json(directory / "diagnostics.json", diagnostics)
-        for row in diagnostics:
-            lease.commit("diagnostics", digest([run_id, row["borough"], row["complaint_type_group"]]), {**row, "run_id": run_id})
         write_json(directory / "model_comparison.json", reports)
         if not folds:
             for report in reports:
@@ -258,3 +251,13 @@ class Predictor:
         write_json(directory / "selection_report.json", {**selection, "selection_run_id": run_id, "reused": False,
                    "validation_mode": "retrospective_reconstructed", "folds": folds, "holdout": holdout_result, "baseline_holdout": baseline_holdout})
         return model, metadata
+
+    def diagnose(self, panel, run_id, lease, directory):
+        diagnostics = []
+        for (area, cat), series in panel.groupby(["borough", "complaint_type_group"], sort=True):
+            row = {"borough": area, "complaint_type_group": cat,
+                   "counts": QuantDiagnostics.describe_counts(series.request_count),
+                   "stability": StabilityManager().diagnose(series.request_count)}
+            diagnostics.append(row)
+            lease.commit("diagnostics", digest([run_id, area, cat]), {**row, "run_id": run_id})
+        write_json(directory / "diagnostics.json", diagnostics)
