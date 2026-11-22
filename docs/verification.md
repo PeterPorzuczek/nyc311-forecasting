@@ -1,62 +1,40 @@
-# Raport weryfikacji NYC311
+# Weryfikacja lokalna — 2026-11-22
 
-Projekt samodzielny, lokalne środowisko Windows i MongoDB. Raport przebiegu na danych rzeczywistych: [real_run.md](real_run.md).
+Środowisko: Windows, CPython 3.12.3 w venv, MongoDB standalone 8.2.6
+na localhost:27017. Baza aplikacji: nyc311_forecasting.
 
-## Faktycznie wykonane
+## Testy wykonane po zmianach
 
-| Sprawdzenie | Wynik |
-|---|---|
-| Interpreter venv | CPython 3.12.3, Windows 11; odróżniony od systemowego 3.11.9 |
-| MongoDB | 8.2.6, lokalna natywna usługa standalone |
-| Pełny pytest po zmianach aplikacji | **49 passed, 0 failed, 0 errors, 0 skipped**, 120.98 s |
-| Dodatkowy test ochrony restartu przed obcą instancją na porcie | 1 passed, 3.89 s |
-| Ruff / git diff --check | bez błędów |
-| python -m pip check | No broken requirements found |
-| scripts/bootstrap.ps1 -Test | wykonany z PYTHON_BIN wskazującym Python312 |
-| Lockfile, --ignore-installed --dry-run | wszystkie przypięte pakiety rozwiązane dla Windows CPython 3.12 |
-| API Socrata | metadane tekstowego unique_key, :updated_at filter/order; mały odczyt HTTP 200, osobna próba timeout |
-| Native E2E | fixture HTTP → CLI → Mongo → snapshot/dataset → sześciu kandydatów → prognozy/diagnostyka |
-| Idempotencja E2E | --resume bez nowych spraw, wersji historii ani forecastów |
-| Modele | d=1 poziomy, Poisson mean/link, wewnętrzne OOF, deterministyczność, fallback, roundtrip, reuse/hash |
-| Restart | osobny natywny mongod z własnym portem/dbPath; dane zachowane po restarcie |
-| Trwałość | usunięcie fixture workspace i odtworzenie venv zachowało Mongo/modele/manifesty |
+- Pełny pytest: **56 passed, 0 failed, 0 errors, 0 skipped**, 145,49 s.
+- Ruff: bez błędów. `python -m pip check`: brak konfliktów zależności.
+- Testy integracyjne wykonywały rzeczywiste operacje na lokalnym MongoDB.
+- Zapis paczkami: idempotencja, A→B→A, usuwanie pól, kwarantanna,
+  przerwanie na granicach prepared/authorized/history/current/applied,
+  odzyskanie częściowo zapisanej paczki i ochrona nowszej sekwencji.
+- Pipeline: fixture HTTP → CLI → snapshot/dataset → sześciu kandydatów
+  → przyszła prognoza → zapis i wznowienie bez duplikacji.
+- Modele: prognoza poziomu przy d=1, Poisson, temporalne OOF, selekcja,
+  fallback, zapis/odczyt modelu, reuse oraz weryfikacja hasha.
+- Osobna natywna instancja mongod: dane przetrwały restart; testy nie
+  zatrzymywały aplikacyjnej usługi MongoDB.
+- Odtworzenie testowego workspace/venv zachowało trwałe modele i manifesty.
 
-Raport pełnej serii: `artifacts/full-junit.xml`. Dodatkowy test:
-`artifacts/restart-guard-junit.xml`. Przebieg CLI i liczności:
-`artifacts/smoke-execution.json`. Podsumowanie maszynowe:
-`artifacts/verification-summary.json`. Raporty są lokalnymi artefaktami,
-ignorowanymi przez Git.
+Raport: `artifacts/full-junit.xml`; log: `artifacts/full-tests.log`.
+Testy korzystały z własnych baz `nyc311_test_*` z losowym sufiksem,
+nie z bazy aplikacji. Sprzątanie usuwało wyłącznie bazy danego testu.
 
-Smoke używał **69 syntetycznych spraw**, 35 dni i 2 skonfigurowanych grup.
-Wygenerował **2 wiersze przyszłych prognoz**; sprawdził business_horizon=1,
-effective_horizon=3. Wybrana rodzina na tej fixture: **hybrid**. To sprawdzenie
-działania, nie dowód przewagi hybrydy ani skuteczności na danych rzeczywistych.
-Oddzielny test krótkiej historii sprawdził baseline fallback i reuse w nowym runie.
+## Dane rzeczywiste
 
-Naprawy wykryte przez testy/przegląd: jawny base_score Poissona; odzyskiwanie
-pomiędzy checkpointem i coverage/watermarkiem; brak fikcyjnego ponownego odczytu
-po gotowym snapshocie; brak przeskoku przez rozłączne backfille; monotoniczny
-watermark; serwerowy zegar przy atomowej publikacji; diagnostyka awarii nie
-zasłania pierwotnego wyjątku. Mapa do 42 scenariuszy: `acceptance.md`.
-
-Użyto odrębnych baz `nyc311_test_*`; fixture usuwała wyłącznie własną losową
-bazę. Nie importowano produkcyjnych danych do nyc311_forecasting ani nie
-restartowano wspólnej usługi Mongo/Jenkinsa. Usługa Mongo pozostała uruchomiona.
+Przebieg `nyc311-real-20261122` pobiera publiczne NYC311 przez Socrata.
+Liczności, wynik prognozy, porównanie modeli, holdout oraz napotkane błędy
+są opisane osobno w [raporcie danych rzeczywistych](real_run.md).
+Polecenia odtworzenia i wznowienia: [local_run.md](local_run.md).
 
 ## Niewykonane i ograniczenia
 
-- Brak uruchomienia na prawdziwym Jenkinsie: nie przygotowano kontrolera/agenta
-  z pluginami i credentials. Jenkinsfile sprawdzono pod kątem kontraktów,
-  nie linterem działającego kontrolera.
-- Brak wykonania na Linux. Instrukcja/agent są przygotowane dla Ubuntu 24.04
-  i Python 3.12; zgodność usług sprawdzono w dokumentacji.
-- Nie pobrano wieloletniego NYC311, nie wykonano benchmarku pełnego wolumenu
-  ani oceny skuteczności na prawdziwych danych. Rzeczywisty API sprawdzał kontrakt.
-- Journal per operacja i snapshot referencji preferują odtwarzalność standalone
-  kosztem liczby zapisów; potrzebny pomiar kosztu na docelowym hoście.
-- Walidacja jest retrospective_reconstructed. Pełny historyczny point-in-time
-  backtest i skalibrowane przedziały nie są zaimplementowane ani deklarowane.
-
-Dokładne komendy instalacji/usługi, backfill/daily, transform, train/reuse,
-evaluate, testów oraz credentials Jenkins: README. Kolekcje i zapytania:
-`mongo_schema.md`; kolejność odzyskiwania: `architecture.md`.
+Nie uruchamiano pipeline na rzeczywistym Jenkinsie ani Linux. Nie wykonano
+wieloletniego importu całego NYC311. Walidacja używa historii pobranej obecnie
+(retrospective_reconstructed), nie historycznych snapshotów wiedzy.
+Przedziały predykcji nie są skalibrowane. Domyślna konfiguracja wymaga dłuższej
+historii i dwóch odczytów; konfiguracja lokalnego pierwszego przebiegu jawnie
+przyjmuje jeden pełny odczyt dni starszych o co najmniej dwa dni.
