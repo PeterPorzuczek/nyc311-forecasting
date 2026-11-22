@@ -1,5 +1,5 @@
 """Deterministic selection on published whole-count validation errors."""
-from models.validation import CANDIDATES
+from models.validation import CANDIDATES, candidate_names
 from pipeline.common import ModelingError
 
 
@@ -24,6 +24,6 @@ class ModelSelector:
         return {"selected_model": best["candidate"], "selection_reason": reason,
                 "baseline": base["candidate"], "baseline_mae": denom, "improvement_over_baseline": gain,
                 "primary_metric": "MAE", "aggregation_method": "equal_weight_required_group_day_rows",
-                "tie_break_rule": list(CANDIDATES), "minimal_gain": self.cfg.min_baseline_gain,
+                "tie_break_rule": list(candidate_names(self.cfg)), "minimal_gain": self.cfg.min_baseline_gain,
                 "holdout_used_for_selection": False,
-                "fallback_reason": "catboost_candidate_failed" if not any(r["candidate"] == "catboost_poisson" for r in successful) else None}
+                "fallback_reason": "catboost_candidate_failed" if not any(r["candidate"] == candidate_names(self.cfg)[-1] for r in successful) else None}

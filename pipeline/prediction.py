@@ -16,7 +16,7 @@ from analytics.stability import StabilityManager
 from models.budget import bounded, fit_model
 from models.selection import ModelSelector
 from models.output import ROUNDING_POLICY, integer_counts
-from models.validation import CANDIDATES, date_folds, validate_candidate
+from models.validation import candidate_names, date_folds, validate_candidate
 from pipeline.common import (ConfigError, ModelingError, QualityError, artifact_dir, day,
                              digest, ensure_future, git_commit, horizons, log, utcnow, write_json)
 from pipeline.manifests import export_manifest, save_manifest, stage_manifest
@@ -175,11 +175,12 @@ class Predictor:
 
     def train(self, panel, dataset, context, lease, directory):
         cfg, run_id = self.cfg, context["run_id"]
+        candidates = candidate_names(cfg)
         folds, holdout = date_folds(panel, cfg)
         reports = []
         if folds:
             evaluation_dates = [d for fold in folds for d in fold]
-            for name in CANDIDATES:
+            for name in candidates:
                 lease.check()
                 log("candidate_started", run_id, stage="prediction", candidate=name)
                 try:
@@ -208,11 +209,11 @@ class Predictor:
             winner = "seasonal_naive"
             selection = {"selected_model": winner, "selection_reason": "insufficient_history_for_full_validation",
                          "fallback_reason": "short_history", "primary_metric": "MAE",
-                         "aggregation_method": "equal_weight_required_group_day_rows", "tie_break_rule": list(CANDIDATES),
+                         "aggregation_method": "equal_weight_required_group_day_rows", "tie_break_rule": list(candidates),
                          "minimal_gain": cfg.min_baseline_gain, "holdout_used_for_selection": False,
                          "baseline": winner, "improvement_over_baseline": None}
             holdout_result = {"status": "not_applicable", "reason": "short_history"}
-            reports = [{"candidate": name, "status": "not_evaluated", "reason": "short_history"} for name in CANDIDATES]
+            reports = [{"candidate": name, "status": "not_evaluated", "reason": "short_history"} for name in candidates]
         baseline_holdout = holdout_result
         if folds and winner != selection["baseline"]:
             # Reporting only: the winner is frozen before either holdout result.
@@ -230,6 +231,7 @@ class Predictor:
                     "validation_mode": "retrospective_reconstructed", "availability_lag_days": cfg.maturity_days,
                     "refit_days": cfg.refit_days, "seed": cfg.seed, "git_commit": git_commit(), "ingestion_git_commit": context["git_commit"],
                     "rounding_policy": ROUNDING_POLICY, "training_rows": getattr(model, "training_rows", None),
+                    "prediction_statistic": "conditional_median" if winner == "catboost_mae" else "conditional_mean",
                     "feature_importance": getattr(model, "feature_importance", {}),
                     "scope": "one_shared_model_for_all_groups"}
         metadata["composition"] = {"scope": "global_panel", "component": winner, "groups": len(cfg.groups)}

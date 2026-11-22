@@ -9,7 +9,7 @@ from models.baselines import SeasonalBaseline
 from models.count_model import GlobalCountModel
 from models.output import integer_counts
 from models.selection import ModelSelector
-from models.validation import CANDIDATES, date_folds, validate_candidate
+from models.validation import candidate_names, date_folds, validate_candidate
 from pipeline.common import ModelingError
 from tests.test_data_time import panel_fixture
 from transform.feature_engineer import FeatureEngineer, GROUP, calendar
@@ -22,7 +22,7 @@ def test_whole_date_folds_and_holdout(config):
     assert max(chosen) < min(holdout)
     assert len(chosen) == config.folds * config.fold_days
     assert all(len(panel[panel.date == d]) == len(config.groups) for d in chosen + holdout)
-    assert CANDIDATES == ("seasonal_naive", "weekday_mean4", "catboost_poisson")
+    assert candidate_names(config) == ("seasonal_naive", "weekday_mean4", "catboost_poisson")
 
 
 def test_poisson_mean_scale_categories_roundtrip_determinism(config):
