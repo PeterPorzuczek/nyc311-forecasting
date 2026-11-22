@@ -187,10 +187,9 @@ class Predictor:
                 except ModelingError as exc:
                     report = {"candidate": name, "status": "failed", "error": str(exc)}
                 records = report.pop("records", [])
-                provenance = report.pop("oof_provenance", [])
                 report_id = digest([run_id, name])
-                # Detailed rows and inner provenance stay out of run documents.
-                write_json(directory / (name + "_validation.json"), {"predictions": records, "oof_provenance": provenance})
+                # Detailed validation rows stay out of run documents.
+                write_json(directory / (name + "_validation.json"), {"predictions": records})
                 lease.commit("model_runs", report_id, {**report, "run_id": run_id,
                              "artifact": str(directory / (name + "_validation.json"))})
                 reports.append(report)
@@ -201,7 +200,6 @@ class Predictor:
                 holdout_result = bounded(validate_candidate, (winner, panel, cfg, holdout), cfg)
                 holdout_records = holdout_result.pop("records", [])
                 write_json(directory / "holdout_predictions.json", holdout_records)
-                holdout_result.pop("oof_provenance", None)
             except ModelingError as exc:
                 # Holdout is reporting only; never switch to a better scoring
                 # holdout candidate. A failed chosen family blocks publication.
@@ -215,6 +213,11 @@ class Predictor:
                          "baseline": winner, "improvement_over_baseline": None}
             holdout_result = {"status": "not_applicable", "reason": "short_history"}
             reports = [{"candidate": name, "status": "not_evaluated", "reason": "short_history"} for name in CANDIDATES]
+        baseline_holdout = holdout_result
+        if folds and winner != selection["baseline"]:
+            # Reporting only: the winner is frozen before either holdout result.
+            baseline_holdout = bounded(validate_candidate, (selection["baseline"], panel, cfg, holdout), cfg)
+            baseline_holdout.pop("records", None)
         model = bounded(fit_model, (winner, panel, cfg), cfg)
         model.predict(panel, context["target_date"], dataset["data_through_date"])
         model_id = digest([run_id, dataset["dataset_id"], cfg.hash])
@@ -223,12 +226,12 @@ class Predictor:
                     "dataset_id": dataset["dataset_id"], "snapshot_id": dataset["snapshot_id"], "artifact": artifact,
                     "selection_run_id": run_id, "selection_date": utcnow(), "trained_at": utcnow(),
                     "trained_from": panel.date.min(), "trained_through": panel.date.max(), "selection": selection,
-                    "folds": folds, "holdout_dates": holdout, "holdout_result": holdout_result,
+                    "folds": folds, "holdout_dates": holdout, "holdout_result": holdout_result, "baseline_holdout_result": baseline_holdout,
                     "validation_mode": "retrospective_reconstructed", "availability_lag_days": cfg.maturity_days,
                     "refit_days": cfg.refit_days, "seed": cfg.seed, "git_commit": git_commit(), "ingestion_git_commit": context["git_commit"],
                     "rounding_policy": ROUNDING_POLICY, "training_rows": getattr(model, "training_rows", None),
                     "feature_importance": getattr(model, "feature_importance", {}),
-                    "family_fallbacks": getattr(model, "failures", [])}
+                    "scope": "one_shared_model_for_all_groups"}
         metadata["composition"] = {"scope": "global_panel", "component": winner, "groups": len(cfg.groups)}
         # Serialize roundtrip is checked on the actual target before publishing.
         restored = load_model(metadata, cfg)
@@ -251,5 +254,5 @@ class Predictor:
         pd.DataFrame([{**{k: v for k, v in r.items() if k in ("candidate", "status", "error", "duration_seconds")},
                        **r.get("metrics", {})} for r in reports]).to_csv(directory / "model_comparison.csv", index=False)
         write_json(directory / "selection_report.json", {**selection, "selection_run_id": run_id, "reused": False,
-                   "validation_mode": "retrospective_reconstructed", "folds": folds, "holdout": holdout_result})
+                   "validation_mode": "retrospective_reconstructed", "folds": folds, "holdout": holdout_result, "baseline_holdout": baseline_holdout})
         return model, metadata

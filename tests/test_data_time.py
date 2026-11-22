@@ -26,7 +26,7 @@ def test_calendar_lags_groups_and_no_future(config):
     target = "2026-09-10"
     through = "2026-09-07"
     original = fe.for_date(panel.sample(frac=1, random_state=3), target, through)
-    assert original.lag_1.isna().all() and original.lag_2.isna().all()
+    assert not {"lag_1", "lag_2", "lag_3"}.intersection(original.columns)
     assert original.effective_horizon.eq(3).all()
     changed = panel.copy()
     changed.loc[changed.date > through, "request_count"] = 999999

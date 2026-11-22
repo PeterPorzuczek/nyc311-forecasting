@@ -100,3 +100,14 @@ def test_cutoff_windows_calendar_and_training_no_future(config):
     pd.testing.assert_frame_equal(features, fe.for_date(corrupted, target, through))
     assert calendar("2026-07-03")["federal_holiday"] == 1  # observed Independence Day
     assert calendar("2026-07-02")["before_holiday"] == 1
+
+
+def test_large_constant_counts_remain_stable_with_one_extra_day_of_latency(config):
+    config.catboost_iterations = 400
+    config.catboost_depth = 6
+    panel = panel_fixture(config, 60)
+    panel.loc[panel.complaint_type_group == "Noise - Residential", "request_count"] = 100
+    panel.loc[panel.complaint_type_group == "OTHER", "request_count"] = 3000
+    model = GlobalCountModel(config).fit(panel)
+    for target in ["2026-10-02", "2026-10-03"]:
+        np.testing.assert_allclose(model.predict(panel, target, panel.date.max()), [100, 3000], rtol=.05)

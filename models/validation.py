@@ -33,7 +33,7 @@ def date_folds(panel, config):
 
 def validate_candidate(name, panel, config, evaluation_dates):
     started = time.monotonic()
-    records, failures, provenance = [], [], []
+    records, failures = [], []
     model, last_refit = None, None
     clipped = 0
     for target in evaluation_dates:
@@ -43,7 +43,6 @@ def validate_candidate(name, panel, config, evaluation_dates):
             model = make_model(name, config).fit(training)
             last_refit = day(target)
             failures.extend(getattr(model, "failures", []))
-            provenance.extend(getattr(model, "provenance", []))
         expected = model.predict(training, target, through)
         predictions = integer_counts(expected)
         clipped += getattr(model, "clipped", 0)
@@ -63,6 +62,6 @@ def validate_candidate(name, panel, config, evaluation_dates):
             breakdown[field][label] = metrics([r["y_true"] for r in group], [r["y_pred"] for r in group])
     return {"candidate": name, "status": "ok", "metrics": result, "rounding_policy": ROUNDING_POLICY,
             "expected_count_metrics": metrics([r["y_true"] for r in records], [r["expected_count"] for r in records]), "breakdown": breakdown,
-            "days": len(evaluation_dates), "failures": failures, "oof_provenance": provenance,
+            "days": len(evaluation_dates), "failures": failures,
             "clipped_predictions": clipped, "duration_seconds": time.monotonic() - started,
             "cpu_threads": config.cpu_threads, "records": records}

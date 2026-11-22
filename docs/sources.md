@@ -1,6 +1,6 @@
 # Źródła zweryfikowane podczas implementacji
 
-Weryfikacja 2026-11-22. Lokalny kod i archiwum są podstawowym wzorcem.
+Weryfikacja 2026-11-22. Dokumentacja API oraz testy przypiętych bibliotek.
 
 - [NYC311 metadata/about](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9/about_data): zakres od 2020.
 - Odczyt `https://data.cityofnewyork.us/api/views/erm2-nwe9.json`: nazwa datasetu
@@ -23,13 +23,12 @@ Weryfikacja 2026-11-22. Lokalny kod i archiwum są podstawowym wzorcem.
 - [PyMongo bulk writes](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/crud/bulk-write/):
   collecton bulk_write oraz propagowanie błędów; używane API sprawdzono również
   wykonaniem z zainstalowanym PyMongo 4.10.1 na Mongo 8.2.6.
-- [statsmodels 0.14.4 SARIMAX](https://www.statsmodels.org/v0.14.4/generated/statsmodels.tsa.statespace.sarimax.SARIMAX.html):
-  simple_differencing=False. Wykonano test d=1 poziomów, get_forecast,
-  low_memory=False, zbieżności i zgodności długości resid.
-- [XGBoost parametry](https://xgboost.readthedocs.io/en/release_2.1.0/parameter.html):
-  count:poisson oraz reg:squarederror. Strona wersjonowana przekierowuje do nowszej
-  dokumentacji; zachowanie 2.1.3 sprawdzono bezpośrednio testami zainstalowanej
-  biblioteki, w tym predict kontra exp(output_margin), jawny intercept i serializacja.
+- [CatBoost categorical features](https://catboost.ai/docs/en/features/categorical-features): kategorie bez ręcznego one-hot encodingu.
+- [CatBoost Poisson](https://catboost.ai/docs/en/concepts/loss-functions-regression): nieujemne zliczenia.
+- [CatBoost predict](https://catboost.ai/docs/en/concepts/python-reference_catboostregressor_predict): Exponent zwraca średnią, RawFormulaVal logarytm średniej; sprawdzono testem.
+- [CatBoost has_time](https://catboost.ai/docs/en/references/training-parameters/common#has_time): zachowanie porządku obiektów podczas uczenia.
+- [CatBoost 1.2.10](https://pypi.org/project/catboost/1.2.10/): przypięta i uruchomiona wersja Windows CPython 3.12.
+- [Socrata LIMIT](https://dev.socrata.com/docs/queries/limit.html): domyślnie 1000 rekordów; jawny limit i pełna paginacja są konieczne.
 - [Jenkins Declarative Pipeline](https://www.jenkins.io/doc/book/pipeline/syntax/),
   [Credentials Binding](https://www.jenkins.io/doc/pipeline/steps/credentials-binding/):
   zwykły agent, options, post i opcjonalne bindingi; bez weryfikacji w kontrolerze.
