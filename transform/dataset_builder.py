@@ -132,6 +132,9 @@ class DatasetBuilder:
                            "complaint_type_group": category, "request_count": count,
                            "observed_count": counts[(date_value, area, category)],
                            "coverage_status": "mature" if eligible else "missing_or_immature",
+                           "ingestion_complete": cov.get("ingestion_complete", False),
+                           "source_observed_at": cov.get("source_observed_at"),
+                           "label_quality": cov.get("label_quality"),
                            "coverage_version": cov.get("version"), "schema_version": SCHEMA}
                     count_rows.append((row["_id"], row))
                     panel.append({k: row[k] for k in ("date", "borough", "complaint_type_group", "request_count")})

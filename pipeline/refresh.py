@@ -1,7 +1,7 @@
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
-from pipeline.common import QualityError, dates, digest, ensure_future, utcnow
+from pipeline.common import ConfigError, QualityError, dates, day, digest, ensure_future, utcnow
 from pipeline.manifests import init_run, save_manifest, stage_manifest
 
 
@@ -17,7 +17,7 @@ def current_snapshot(store, cfg, now=None):
     if not state or state["through_date"] < end:
         return None
     for snap in store.db.snapshots.find({"status": "completed", "end_date": end,
-            "category_mapping_version": cfg.category_mapping_version}).sort("as_of_at", -1):
+            "category_mapping_version": cfg.category_mapping_version, "config_hash": cfg.hash}).sort("as_of_at", -1):
         if snap["as_of_at"].astimezone(ZoneInfo(cfg.business_timezone)).date() != today:
             continue
         ingestion = store.db.manifests.find_one({"_id": snap["run_id"] + ":ingestion", "status": "completed"})
@@ -28,27 +28,31 @@ def current_snapshot(store, cfg, now=None):
         required = list(dates(snap["start_date"], end))
         if all(d in frozen and d in live and frozen[d].get("ingestion_complete")
                and live[d].get("ingestion_complete") and not live[d].get("pending_run_id")
-               and frozen[d].get("data_maturity_status") == "mature"
                and frozen[d].get("version") == live[d].get("version") for d in required):
-            return snap
+            mature = [d for d in required if frozen[d].get("data_maturity_status") == "mature"]
+            if (mature and mature == list(dates(snap["start_date"], mature[-1]))
+                    and (today - day(mature[-1])).days <= cfg.max_staleness_days):
+                return {**snap, "data_through_date": mature[-1], "provisional_days": required[len(mature):]}
     return None
 
 
-def fetch_current(store, cfg, run_id, attempt_id, now=None):
+def fetch_current(store, cfg, run_id, attempt_id, now=None, force_refresh=False):
     from pipeline.ingestion import Ingestor
     now = now or utcnow()
     with store.lease("ingestion", attempt_id):
         snap = current_snapshot(store, cfg, now)
-    if snap:
+    if snap and not force_refresh:
         return {"status": "completed", "action": "already_current", "api_requests": 0,
                 "fetched": 0, "snapshot_id": snap["_id"], "source_run_id": snap["run_id"],
-                "data_through_date": snap["end_date"]}
+                "data_through_date": snap["data_through_date"], "provisional_days": snap["provisional_days"]}
+    if store.db.manifests.find_one({"_id": run_id + ":ingestion", "status": "completed"}):
+        raise ConfigError("A completed ingestion is immutable; use a new run ID with --force-refresh")
     today = now.astimezone(ZoneInfo(cfg.business_timezone)).date()
     end = today - timedelta(days=max(cfg.maturity_days, cfg.source_completed_lag_days))
     result = Ingestor(store, cfg).run(run_id, attempt_id, "daily", end=end.isoformat(),
         origin=today.isoformat(), resume=bool(store.db.pipeline_runs.find_one({"_id": run_id})))
     if not current_snapshot(store, cfg, now):
-        raise QualityError("Refresh finished without a complete mature snapshot; model is blocked")
+        raise QualityError("Refresh finished without a current snapshot and a contiguous admitted training window; model is blocked")
     return {"status": "completed", "action": "fetched", "ingestion": result}
 
 
@@ -61,7 +65,7 @@ def refresh_model(store, cfg, run_id, attempt_id, policy="auto"):
     with store.lease("ingestion", attempt_id) as lease:
         snap = current_snapshot(store, cfg)
         if not snap:
-            raise QualityError("No current mature snapshot; complete fetch before model refresh")
+            raise QualityError("No current snapshot with a contiguous admitted training window; complete fetch before model refresh")
         params = {"source_run_id": snap["run_id"], "snapshot_id": snap["_id"], "purpose": "production"}
         context = init_run(store, cfg, run_id, attempt_id, "model_refresh", params,
                            bool(store.db.pipeline_runs.find_one({"_id": run_id})), lease)

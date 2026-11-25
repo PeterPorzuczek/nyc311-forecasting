@@ -30,7 +30,7 @@
   "retry_max_seconds": 60,
   "lease_seconds": 120,
   "maturity_days": 2,
-  "maturity_min_reads": 1,
+  "maturity_min_reads": 2,
   "maturity_read_separation_hours": 12,
   "source_completed_lag_days": 1,
   "update_mode": "auto",
