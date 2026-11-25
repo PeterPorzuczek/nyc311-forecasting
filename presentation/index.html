@@ -6,7 +6,7 @@ body{font:16px system-ui,sans-serif;background:#f4f5f7;color:#172437;margin:0;pa
 h1{font-size:34px;margin-bottom:8px}p{color:#526174}button,input,select{font:inherit;padding:10px;border:1px solid #b9c4d0;border-radius:6px;background:white}
 button{cursor:pointer}nav{display:flex;gap:10px;flex-wrap:wrap;margin:25px 0}article{background:white;padding:24px;border-radius:12px;margin:16px 0}
 table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:12px 8px;border-bottom:1px solid #e4e8ed}
-td.num{text-align:right;font-variant-numeric:tabular-nums}.meta{display:flex;gap:30px;flex-wrap:wrap}.muted{color:#66758a}.error{color:#a92121}
+td.num{text-align:right;font-variant-numeric:tabular-nums}.meta{display:flex;gap:30px;flex-wrap:wrap}.muted{color:#66758a}.error{color:#a92121}.notice{background:#fff5df;border-left:4px solid #be7b00;padding:14px;color:#704900}
 </style></head><body><main><p>NYC OPEN DATA · DAILY FORECAST</p><h1>NYC 311 service requests</h1>
 <p>Request counts by creation date · local days in America/New_York</p>
 <nav><input id="run" placeholder="Run ID" aria-label="Run ID"><button id="search">Search</button><button id="previous">Previous</button><button id="next">Next</button></nav>
@@ -23,10 +23,14 @@ status.textContent=runs.length?`Runs ${offset+1}–${offset+runs.length}`:'No co
 for(const run of runs){const card=el('article','');card.append(el('h2',`Forecast date: ${run.target_date}`),el('p',`Run: ${run.run_id} · ${run.purpose}`));
 card.append(el('h3',`Total: ${count(run.forecast_total)} requests`));
 const selection=run.selection||{};card.append(el('p',`Model: ${selection.selected_model||'—'} · Reason: ${selection.selection_reason||'—'}`));
+if(selection.selected_model==='weekday_mean4')card.append(el('p','This forecast uses the mean of the four previous available matching weekdays. It was selected using earlier validation dates.','muted'));
 card.append(el('p',`Baseline MAE: ${fmt(selection.baseline_mae)} · Validation improvement: ${selection.improvement_over_baseline==null?'—':fmt(100*selection.improvement_over_baseline)+'%'}`));
 card.append(el('p',`Data through: ${run.data_through_date} · Horizon from data: ${run.effective_horizon_days} days · Published: ${new Date(String(run.issued_at).replace(' ','T')).toLocaleString('en-US',{timeZone:'America/New_York'})} (New York)`,'muted'));
-const table=el('table',''),head=el('tr','');for(const label of ['Borough','Category','Forecast requests','Actual requests (mature data)'])head.append(el('th',label));table.append(head);
-for(const f of run.forecasts){const tr=el('tr','');tr.append(el('td',f.borough),el('td',f.complaint_type_group),el('td',count(f.y_pred),'num'),el('td',count(f.y_true),'num'));table.append(tr)}card.append(table);
+if(run.actual_status==='provisional')card.append(el('p',`Observed so far: ${count(run.observed_total)} requests. Provisional source data — counts may still change. Forecast errors are not scored until the data passes the admission checks.`,'notice'));
+else if(run.actual_status==='admitted'){const m=run.actual_metrics||{};card.append(el('p',`Actual total: ${count(run.observed_total)} · MAE for this forecast: ${fmt(m.mae)} · WAPE: ${m.wape==null?'—':fmt(100*m.wape)+'%'}`));card.append(el('p','Observed counts passed the configured checks; later source revisions remain possible.','muted'))}
+else card.append(el('p','Awaiting source data for the forecast date.','muted'));
+const table=el('table',''),head=el('tr','');for(const label of ['Borough','Category','Forecast requests','Observed requests','Data status'])head.append(el('th',label));table.append(head);
+for(const f of run.forecasts){const tr=el('tr','');tr.append(el('td',f.borough),el('td',f.complaint_type_group),el('td',count(f.y_pred),'num'),el('td',count(f.observed_count),'num'),el('td',f.label_status==='admitted'?'Admitted for evaluation':f.label_status==='provisional'?'Provisional':'Awaiting data'));table.append(tr)}card.append(table);
 const diagnostics=run.diagnostics||[];if(diagnostics.length){const details=el('details','');details.append(el('summary','Request history diagnostics'));const dt=el('table',''),dh=el('tr','');for(const label of ['Borough','Category','Complete days','Zero-count days','28-day mean','Mean shift'])dh.append(el('th',label));dt.append(dh);for(const d of diagnostics){const tr=el('tr',''),c=d.counts||{},s=d.stability||{};tr.append(el('td',d.borough),el('td',d.complaint_type_group),el('td',count(c.n),'num'),el('td',count(c.zero_days),'num'),el('td',fmt(s.recent_mean),'num'),el('td',fmt(s.mean_shift),'num'));dt.append(tr)}details.append(el('p','Means and their changes describe historical data and may be fractional. Forecast request counts are integers.'),dt);card.append(details)}root.append(card)}
 }catch(e){status.textContent=e.message;status.className='error'}}
 document.querySelector('#search').onclick=()=>{offset=0;load()};document.querySelector('#previous').onclick=()=>{offset=Math.max(0,offset-limit);load()};document.querySelector('#next').onclick=()=>{offset+=limit;load()};load();

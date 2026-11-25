@@ -10,6 +10,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from load.mongo_client import MongoDBHandler
+from analytics.diagnostics import metrics
 from pipeline.common import load_config
 
 
@@ -25,9 +26,20 @@ def get_results(db, run_id=None, offset=0, limit=20):
         run["forecasts"] = list(db.forecasts.find({"forecast_run_id": run["run_id"]}, {"expected_count": 0}).sort(
             [("borough", 1), ("complaint_type_group", 1)]).limit(250))
         for forecast in run["forecasts"]:
-            evaluation = db.forecast_evaluations.find_one({"forecast_id": forecast["_id"]}, sort=[("evaluated_at", -1)])
+            evaluation = db.forecast_evaluations.find_one({"forecast_id": forecast["_id"]},
+                sort=[("label_as_of_at", -1), ("evaluated_at", -1), ("_id", 1)])
             forecast["y_true"] = evaluation["y_true"] if evaluation else None
             forecast["label_version"] = evaluation["label_version"] if evaluation else None
+            forecast["observed_count"] = evaluation.get("observed_count", evaluation["y_true"]) if evaluation else None
+            forecast["label_status"] = evaluation.get("label_status", "admitted") if evaluation else "unavailable"
+            forecast["label_quality"] = evaluation.get("label_quality") if evaluation else None
+            forecast["source_observed_at"] = evaluation.get("source_observed_at") if evaluation else None
+        forecasts = run["forecasts"]
+        observed = [f["observed_count"] for f in forecasts]
+        admitted = bool(forecasts) and all(f["label_status"] == "admitted" for f in forecasts)
+        run["observed_total"] = sum(observed) if observed and all(n is not None for n in observed) else None
+        run["actual_status"] = "admitted" if admitted else "provisional" if any(f["label_status"] == "provisional" for f in forecasts) else "unavailable"
+        run["actual_metrics"] = metrics([f["y_true"] for f in forecasts], [f["y_pred"] for f in forecasts]) if admitted else metrics([], [])
     return runs
 
 

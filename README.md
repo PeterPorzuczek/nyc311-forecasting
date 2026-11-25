@@ -73,6 +73,12 @@ requires two reads separated by 12 hours. This is an admission policy, not a gua
 that source counts are final. Missing/incomplete days do not become zeros. A complete
 read of an admitted empty day produces zero for every group.
 
+Production now requires two full reads separated by 12 hours. For days with at least
+1,000 requests, admission also checks at least 22 populated local hours, a record in
+hour 22 or 23, and a count change of at most 2% from the previous qualified read.
+These configurable checks are evidence of stability, not a guarantee of finality.
+See [the November 23 data incident and correction](docs/data_maturity.md).
+
 ## Individual stages
 
 Use the same configuration and run ID throughout a run:
@@ -124,6 +130,9 @@ python presentation/app.py --config config/local_six_months.json --port 30130
 The interface uses English labels and US English number/date formatting, with
 publication times shown in America/New_York. Forecast evaluation waits for mature
 labels; `no_mature_labels` does not mean zero error.
+The viewer displays provisional observed counts separately from admitted actuals.
+Provisional counts have no scored MAE/WAPE and do not enter training. The actual MAE
+and WAPE for a forecast appear separately from its historical validation metrics.
 
 ## Tests and automation
 
@@ -149,8 +158,23 @@ python main_refresh.py fetch --config config/production.json
 python main_refresh.py model --config config/production.json
 ```
 
-Fetch skips the API when today's NYC snapshot contains complete mature data through
-today minus two days and coverage versions have not changed. The next day runs
+To reread the source later the same day, use a new ingestion identity:
+
+```sh
+python main_refresh.py fetch --config config/production.json --force-refresh --run-id SOURCE_REFRESH
+python main_transform.py --config config/production.json --run-id SOURCE_REFRESH --input-manifest SOURCE_REFRESH:ingestion
+python main_evaluate.py --config config/production.json
+```
+
+This creates new snapshot and label versions. Existing forecasts are never rewritten.
+Rerunning a completed ingestion ID cannot update its data. A provisional trailing
+day keeps modeling on the last contiguous admitted day and increases the effective
+horizon; an internal gap or excessive staleness still blocks modeling.
+
+Fetch skips the API when today's NYC snapshot contains complete reads through
+today minus two days, an admitted contiguous training prefix within the staleness
+limit, and unchanged coverage versions. Trailing provisional days remain visible.
+The next day runs
 incremental ingestion and correction reconciliation. Model refresh requires a current
 snapshot, preserves lineage, and publishes integer counts and diagnostics for 36
 groups. Repeating a completed run is idempotent. The default production profile is

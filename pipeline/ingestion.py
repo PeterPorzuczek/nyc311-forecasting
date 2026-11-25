@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 from extract.nyc311_scraper import APIError, NYC311Scraper
 from pipeline.common import ConfigError, QualityError, artifact_dir, dates, day, instant, log, utcnow, write_json
 from pipeline.manifests import export_manifest, init_run, save_manifest, stage_manifest
+from pipeline.maturity import assess_maturity, extend_profile
 
 
 class Ingestor:
@@ -166,9 +167,15 @@ class Ingestor:
         qualified = old_qualified is None or (now - old_qualified).total_seconds() >= self.cfg.maturity_read_separation_hours * 3600
         count = coverage.get("qualified_reads", 0) + int(qualified)
         age = (now.astimezone(ZoneInfo(self.cfg.business_timezone)).date() - day(value)).days
-        mature = age >= self.cfg.maturity_days and count >= self.cfg.maturity_min_reads
+        profile = cp.get("source_profile", {"count": cp["counters"].get("fetched", 0)})
+        previous_profile = coverage.get("qualified_profile") or (
+            {"count": coverage["record_count"]} if "record_count" in coverage else None)
+        quality = assess_maturity(self.cfg, age, count, profile, previous_profile)
+        mature = quality["status"] == "admitted"
         result = {**coverage, "date": value, "ingestion_complete": True, "pending_run_id": None, "source_observed_at": now,
                   "last_qualified_read_at": now if qualified else old_qualified, "qualified_reads": count,
+                  "source_profile": profile, "label_quality": quality,
+                  "qualified_profile": profile if qualified else previous_profile,
                   "data_maturity_status": "mature" if mature else "immature", "version": coverage.get("version", 0) + 1,
                   "read_run_id": self.run_id, "record_count": self.db.raw_current.count_documents({"created_day": value}),
                   "counters": cp["counters"], "source": self.cfg.source}
@@ -202,6 +209,8 @@ class Ingestor:
             complete = len(rows) < self.cfg.page_size
             cp = {**cp, "cursor": new_cursor, "counters": counters, "pages": cp["pages"] + 1,
                   "state": "completed" if complete else "running", "source_observed_at": observed_at}
+            if stream == "created":
+                cp["source_profile"] = extend_profile(cp.get("source_profile"), rows, self.cfg.business_timezone)
             self.lease.commit("checkpoints", key, cp)
             log("page_committed", self.run_id, self.attempt_id, "ingestion", stream=stream,
                 range_start=lower, page=cp["pages"], fetched=len(rows), complete=complete)
