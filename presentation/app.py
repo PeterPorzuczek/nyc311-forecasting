@@ -47,6 +47,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config")
     parser.add_argument("--port", type=int, default=30130)
+    parser.add_argument("--host", choices=["127.0.0.1", "0.0.0.0"], default="127.0.0.1")
     args = parser.parse_args()
     store = MongoDBHandler(load_config(args.config))
 
@@ -84,7 +85,7 @@ def main():
                 self.respond(503, "Results unavailable", "text/plain")
 
     try:
-        ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
+        ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()
     finally:
         store.close()
 
