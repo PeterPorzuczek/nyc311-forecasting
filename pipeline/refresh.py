@@ -12,7 +12,7 @@ def current_snapshot(store, cfg, now=None):
 
 
     today = (now or utcnow()).astimezone(ZoneInfo(cfg.business_timezone)).date()
-    end = (today - timedelta(days=max(cfg.maturity_days, cfg.source_completed_lag_days))).isoformat()
+    end = (today - timedelta(days=cfg.source_completed_lag_days)).isoformat()
     state = store.db.ingestion_state.find_one({"_id": "created", "source": cfg.source})
     if not state or state["through_date"] < end:
         return None
@@ -48,7 +48,7 @@ def fetch_current(store, cfg, run_id, attempt_id, now=None, force_refresh=False)
     if store.db.manifests.find_one({"_id": run_id + ":ingestion", "status": "completed"}):
         raise ConfigError("A completed ingestion is immutable; use a new run ID with --force-refresh")
     today = now.astimezone(ZoneInfo(cfg.business_timezone)).date()
-    end = today - timedelta(days=max(cfg.maturity_days, cfg.source_completed_lag_days))
+    end = today - timedelta(days=cfg.source_completed_lag_days)
     result = Ingestor(store, cfg).run(run_id, attempt_id, "daily", end=end.isoformat(),
         origin=today.isoformat(), resume=bool(store.db.pipeline_runs.find_one({"_id": run_id})))
     if not current_snapshot(store, cfg, now):

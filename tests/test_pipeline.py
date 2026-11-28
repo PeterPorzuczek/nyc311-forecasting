@@ -92,7 +92,7 @@ def test_update_stream_budget_and_older_closed(mongo, config):
 @pytest.mark.smoke
 def test_full_native_cli_smoke(mongo, config, tmp_path):
     origin = utcnow().astimezone(ZoneInfo(config.business_timezone)).date()
-    end = origin - timedelta(days=2)
+    end = origin - timedelta(days=1)
     start = end - timedelta(days=34)
     rows = []
     for n in range(35):
