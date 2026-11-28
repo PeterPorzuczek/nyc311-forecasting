@@ -131,6 +131,9 @@ The interface uses English labels and US English number/date formatting, with
 publication times shown in America/New_York. Forecast evaluation waits for mature
 labels; `no_mature_labels` does not mean zero error.
 The viewer displays provisional observed counts separately from admitted actuals.
+With the production profile, the daily refresh includes yesterday in New York.
+After fetching, dataset construction and evaluation finish, yesterday's available
+counts appear under `Observed requests` with `Provisional` status.
 Provisional counts have no scored MAE/WAPE and do not enter training. The actual MAE
 and WAPE for a forecast appear separately from its historical validation metrics.
 
@@ -172,9 +175,11 @@ day keeps modeling on the last contiguous admitted day and increases the effecti
 horizon; an internal gap or excessive staleness still blocks modeling.
 
 Fetch skips the API when today's NYC snapshot contains complete reads through
-today minus two days, an admitted contiguous training prefix within the staleness
-limit, and unchanged coverage versions. Trailing provisional days remain visible.
-The next day runs
+the configured publication boundary (`source_completed_lag_days=1`, yesterday in
+production), an admitted contiguous training prefix within the staleness limit,
+and unchanged coverage versions. Fetch availability is independent of `maturity_days`:
+trailing provisional days remain visible, while admission still requires sufficient
+age, separated reads, hourly coverage and stable counts. The next day runs
 incremental ingestion and correction reconciliation. Model refresh requires a current
 snapshot, preserves lineage, and publishes integer counts and diagnostics for 36
 groups. Repeating a completed run is idempotent. The default production profile is

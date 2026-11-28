@@ -13,9 +13,10 @@ from transform.dataset_builder import DatasetBuilder
 @pytest.fixture
 def publication(mongo, config):
     today = utcnow().astimezone(ZoneInfo(config.business_timezone)).date()
-    end = today - timedelta(days=config.maturity_days)
+    end = today - timedelta(days=config.source_completed_lag_days)
+    start = today - timedelta(days=config.maturity_days)
     ingestion = Ingestor(mongo, config, FixtureAPI([], config.page_size)).run(
-        'source', 'one', 'backfill', end.isoformat(), end.isoformat(), purpose='backtest')
+        'source', 'one', 'backfill', start.isoformat(), end.isoformat(), purpose='backtest')
     dataset = DatasetBuilder(mongo, config).build(ingestion, 'two')
     snapshot = dataset['snapshot_id']
     target = (today + timedelta(days=1)).isoformat()

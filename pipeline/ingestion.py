@@ -171,6 +171,8 @@ class Ingestor:
         previous_profile = coverage.get("qualified_profile") or (
             {"count": coverage["record_count"]} if "record_count" in coverage else None)
         quality = assess_maturity(self.cfg, age, count, profile, previous_profile)
+        if not qualified and coverage.get("data_maturity_status") != "mature" and quality["status"] == "admitted":
+            quality = {**quality, "status": "provisional", "reasons": ["awaiting_separated_reread"]}
         mature = quality["status"] == "admitted"
         result = {**coverage, "date": value, "ingestion_complete": True, "pending_run_id": None, "source_observed_at": now,
                   "last_qualified_read_at": now if qualified else old_qualified, "qualified_reads": count,

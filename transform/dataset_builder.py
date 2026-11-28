@@ -34,7 +34,10 @@ class DatasetBuilder:
         first = self.db.dataset_coverage.find_one({}, sort=[("date", 1)])
         if first is None:
             raise QualityError("No coverage to snapshot")
-        start = max(day(first["date"]), day(end) - timedelta(days=self.cfg.max_training_days - 1)).isoformat()
+        admitted = self.db.dataset_coverage.find_one({"date": {"$lte": end}, "ingestion_complete": True,
+            "data_maturity_status": "mature"}, sort=[("date", -1)])
+        training_end = admitted["date"] if admitted else end
+        start = max(day(first["date"]), day(training_end) - timedelta(days=self.cfg.max_training_days - 1)).isoformat()
         operations, count = [], 0
         for row in self.db.raw_current.find({"created_day": {"$gte": start, "$lte": end}}, {
             "unique_key": 1, "created_day": 1, "borough": 1, "complaint_type_group": 1,
