@@ -12,7 +12,7 @@ from tests.fixtures import FixtureAPI
 def test_current_fetch_is_noop_and_revisions_or_next_day_invalidate(mongo, config, monkeypatch):
     now = utcnow()
     from zoneinfo import ZoneInfo
-    end = now.astimezone(ZoneInfo(config.business_timezone)).date() - timedelta(days=config.maturity_days)
+    end = now.astimezone(ZoneInfo(config.business_timezone)).date() - timedelta(days=config.source_completed_lag_days)
     start = end - timedelta(days=2)
     ingestion = Ingestor(mongo, config, FixtureAPI([], config.page_size)).run(
         'fresh-source', 'one', 'backfill', start.isoformat(), end.isoformat(), purpose='backtest')
@@ -34,7 +34,7 @@ def test_current_fetch_is_noop_and_revisions_or_next_day_invalidate(mongo, confi
 def test_trailing_provisional_day_uses_last_admitted_cutoff(mongo, config):
     from zoneinfo import ZoneInfo
     now = utcnow()
-    end = now.astimezone(ZoneInfo(config.business_timezone)).date() - timedelta(days=config.maturity_days)
+    end = now.astimezone(ZoneInfo(config.business_timezone)).date() - timedelta(days=config.source_completed_lag_days)
     start = end - timedelta(days=2)
     ingestion = Ingestor(mongo, config, FixtureAPI([], config.page_size)).run(
         'trailing', 'one', 'backfill', start.isoformat(), end.isoformat(), purpose='backtest')
@@ -54,9 +54,10 @@ def test_forced_refresh_requires_new_identity_and_bypasses_snapshot(mongo, confi
     from zoneinfo import ZoneInfo
     from pipeline.common import ConfigError
     now = utcnow()
-    end = now.astimezone(ZoneInfo(config.business_timezone)).date() - timedelta(days=config.maturity_days)
+    end = now.astimezone(ZoneInfo(config.business_timezone)).date() - timedelta(days=config.source_completed_lag_days)
+    start = end - timedelta(days=1)
     Ingestor(mongo, config, FixtureAPI([], config.page_size)).run(
-        'old', 'one', 'backfill', end.isoformat(), end.isoformat(), purpose='backtest')
+        'old', 'one', 'backfill', start.isoformat(), end.isoformat(), purpose='backtest')
     with pytest.raises(ConfigError, match='immutable'):
         fetch_current(mongo, config, 'old', 'two', now, force_refresh=True)
     def fetch_again(self, run_id, *args, **kwargs):
@@ -71,9 +72,10 @@ def test_forced_refresh_requires_new_identity_and_bypasses_snapshot(mongo, confi
 def test_missing_coverage_or_failed_ingestion_cannot_skip(mongo, config):
     from zoneinfo import ZoneInfo
     now = utcnow()
-    end = now.astimezone(ZoneInfo(config.business_timezone)).date() - timedelta(days=config.maturity_days)
+    end = now.astimezone(ZoneInfo(config.business_timezone)).date() - timedelta(days=config.source_completed_lag_days)
+    start = end - timedelta(days=1)
     ingestion = Ingestor(mongo, config, FixtureAPI([], config.page_size)).run(
-        'fresh-source', 'one', 'backfill', end.isoformat(), end.isoformat(), purpose='backtest')
+        'fresh-source', 'one', 'backfill', start.isoformat(), end.isoformat(), purpose='backtest')
     mongo.db.manifests.update_one({'_id': ingestion['_id']}, {'$set': {'status': 'failed'}})
     assert current_snapshot(mongo, config, now) is None
     mongo.db.manifests.update_one({'_id': ingestion['_id']}, {'$set': {'status': 'completed'}})
@@ -86,9 +88,10 @@ def test_model_rejects_another_snapshot_before_creating_a_run(mongo, config):
     from zoneinfo import ZoneInfo
     from pipeline.common import QualityError
     from pipeline.refresh import refresh_model
-    end = utcnow().astimezone(ZoneInfo(config.business_timezone)).date() - timedelta(days=config.maturity_days)
+    end = utcnow().astimezone(ZoneInfo(config.business_timezone)).date() - timedelta(days=config.source_completed_lag_days)
+    start = end - timedelta(days=1)
     Ingestor(mongo, config, FixtureAPI([], config.page_size)).run(
-        'completed-source', 'one', 'backfill', end.isoformat(), end.isoformat(), purpose='backtest')
+        'completed-source', 'one', 'backfill', start.isoformat(), end.isoformat(), purpose='backtest')
     with pytest.raises(QualityError, match='upstream fetch snapshot'):
         refresh_model(mongo, config, 'must-not-start', 'two', snapshot_id='another-snapshot')
     assert mongo.db.pipeline_runs.find_one({'_id': 'must-not-start'}) is None

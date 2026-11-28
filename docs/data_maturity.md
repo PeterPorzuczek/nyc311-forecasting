@@ -30,6 +30,8 @@ For at least `maturity_hour_check_min_count=1000` requests, at least
 This tolerates the missing spring DST hour. A change greater than
 `maturity_max_revision_fraction=0.02` from the last qualified count postpones
 admission until a subsequent stable read. Rapid retries do not advance that reference.
+They also cannot promote a provisional day immediately after a qualified read saw
+a large revision; admission waits for another properly separated read.
 Sparse and empty days retain the age and separated-read rules; they are not required
 to contain a request in every hour.
 
@@ -38,6 +40,20 @@ agencies have published all records. Stable missing source records can evade the
 Overlap and historical reconciliation remain necessary, and revisions remain versioned.
 
 ## Labels, prediction and presentation
+
+The daily refresh fetches through the source publication boundary, independently
+of label maturity. In production `source_completed_lag_days=1`, so the next day's
+refresh includes yesterday in America/New_York. Previously the refresh incorrectly
+used `max(maturity_days, source_completed_lag_days)` and stopped at D-2, delaying
+even provisional observations. The same corrected boundary is used to validate
+cached snapshots; an older D-2 snapshot cannot suppress the required D-1 fetch.
+
+Counts appear after fetching, dataset construction and evaluation complete; the
+frontend does not query the source API live. For requests created November 23,
+November 24 can display available counts as `Provisional`, without scored errors.
+A subsequent separated reread can admit them on November 25 if all checks pass;
+missing hours or large revisions postpone admission. No source count is guaranteed
+final. Current-day data is outside this completed-day refresh.
 
 The frozen daily panel stores `observed_count` even for provisional days, while
 `request_count` remains null. Provisional observations cannot enter training or
@@ -50,9 +66,18 @@ A new dataset/evaluation supersedes the old display but preserves the original
 snapshot, old evaluations, prediction values and issue timestamps. A trailing
 provisional day moves the training cutoff backward; internal gaps remain errors.
 Production targets remain tomorrow in America/New_York.
+The snapshot retains up to `max_training_days` of history ending on the last
+admitted day, plus the provisional observation tail. Showing yesterday therefore
+does not displace an admitted training day or shorten model validation history.
 
 Same-day source updates require a new run with `main_refresh.py fetch --force-refresh`,
 followed by transformation and evaluation. An ordinary repeated fetch can still be
 a same-day cache hit. Scheduled ingestion continues to reread overlap on later days.
-The new configuration hash intentionally requires new stage IDs and invalidates
-models trained under the previous admission configuration.
+When upgrading after an old D-2 daily ingestion has already completed, use a new
+ingestion ID for a same-day refresh and a new model ID if that day's model run was
+already initialized against the old snapshot, including a failed run. Original
+snapshots and completed forecasts remain immutable. The next day's
+normal scheduled run already has new daily IDs; no database migration is needed.
+The November 25 admission-policy change altered the configuration hash, requiring
+new stage IDs and invalidating models trained under the previous admission configuration.
+The November 28 fetch-boundary correction does not change admission settings.
