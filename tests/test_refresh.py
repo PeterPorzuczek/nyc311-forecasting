@@ -79,3 +79,16 @@ def test_missing_coverage_or_failed_ingestion_cannot_skip(mongo, config):
     mongo.db.manifests.update_one({'_id': ingestion['_id']}, {'$set': {'status': 'completed'}})
     mongo.db.snapshot_coverage.delete_one({'snapshot_id': ingestion['snapshot_id']})
     assert current_snapshot(mongo, config, now) is None
+
+
+@pytest.mark.integration
+def test_model_rejects_another_snapshot_before_creating_a_run(mongo, config):
+    from zoneinfo import ZoneInfo
+    from pipeline.common import QualityError
+    from pipeline.refresh import refresh_model
+    end = utcnow().astimezone(ZoneInfo(config.business_timezone)).date() - timedelta(days=config.maturity_days)
+    Ingestor(mongo, config, FixtureAPI([], config.page_size)).run(
+        'completed-source', 'one', 'backfill', end.isoformat(), end.isoformat(), purpose='backtest')
+    with pytest.raises(QualityError, match='upstream fetch snapshot'):
+        refresh_model(mongo, config, 'must-not-start', 'two', snapshot_id='another-snapshot')
+    assert mongo.db.pipeline_runs.find_one({'_id': 'must-not-start'}) is None
