@@ -91,5 +91,10 @@ def test_rapid_retry_cannot_advance_stability_reference(mongo, config, monkeypat
     assert changed["qualified_reads"] == 2
     assert changed["qualified_profile"]["count"] == 24
     assert changed["label_quality"]["reasons"] == ["daily_count_still_changing"]
+    rapid = reread("rapid-after-change")
+    assert rapid["qualified_reads"] == 2
+    assert rapid["data_maturity_status"] == "immature"
+    assert rapid["label_quality"]["reasons"] == ["awaiting_separated_reread"]
     now += timedelta(hours=13)
     assert reread("separated-stable")["data_maturity_status"] == "mature"
+    assert reread("rapid-after-admission")["data_maturity_status"] == "mature"
