@@ -56,7 +56,7 @@ def fetch_current(store, cfg, run_id, attempt_id, now=None, force_refresh=False)
     return {"status": "completed", "action": "fetched", "ingestion": result}
 
 
-def refresh_model(store, cfg, run_id, attempt_id, policy="auto"):
+def refresh_model(store, cfg, run_id, attempt_id, policy="auto", snapshot_id=None):
     from pipeline.prediction import Predictor
     from pipeline.evaluation import evaluate
     from transform.dataset_builder import DatasetBuilder
@@ -66,6 +66,8 @@ def refresh_model(store, cfg, run_id, attempt_id, policy="auto"):
         snap = current_snapshot(store, cfg)
         if not snap:
             raise QualityError("No current snapshot with a contiguous admitted training window; complete fetch before model refresh")
+        if snapshot_id and snap["_id"] != snapshot_id:
+            raise QualityError("The upstream fetch snapshot is no longer current; restart the chain from fetch")
         params = {"source_run_id": snap["run_id"], "snapshot_id": snap["_id"], "purpose": "production"}
         context = init_run(store, cfg, run_id, attempt_id, "model_refresh", params,
                            bool(store.db.pipeline_runs.find_one({"_id": run_id})), lease)
@@ -93,3 +95,41 @@ def refresh_model(store, cfg, run_id, attempt_id, policy="auto"):
         dataset = builder.build(ingestion, attempt_id, resume=True)
     result = Predictor(store, cfg).run(dataset, attempt_id, policy=policy, resume=True)
     return {"prediction": result, "evaluation": evaluate(store), "fetch_performed": False}
+
+
+def verify_forecast(store, cfg, run_id, snapshot_id):
+    if not run_id or not snapshot_id:
+        raise ConfigError("Verification requires the forecast run and upstream snapshot IDs")
+    with store.lease("ingestion"):
+        snap = current_snapshot(store, cfg)
+        if not snap or snap["_id"] != snapshot_id:
+            raise QualityError("Source changed or is incomplete after modeling; restart the chain from fetch")
+        context = store.db.pipeline_runs.find_one({"_id": run_id, "config_hash": cfg.hash})
+        manifest = store.db.manifests.find_one({"_id": run_id + ":prediction", "status": "completed",
+            "config_hash": cfg.hash, "snapshot_id": snapshot_id})
+        result = store.db.prediction_results.find_one({"_id": run_id, "status": "completed"})
+        if not context or not manifest or not result:
+            raise QualityError("Expected forecast publication is not completed for the upstream snapshot")
+        ensure_future(context)
+        dataset_id = manifest["dataset_id"]
+        dataset = store.db.dataset_manifests.find_one({"_id": dataset_id, "status": "completed",
+            "snapshot_id": snapshot_id, "config_hash": cfg.hash})
+        if not dataset or result["dataset_id"] != dataset_id:
+            raise QualityError("Forecast dataset lineage does not match the completed source")
+        forecasts = list(store.db.forecasts.find({"forecast_run_id": run_id}))
+        diagnostics = list(store.db.diagnostics.find({"run_id": run_id}))
+        groups = set(cfg.groups)
+        for rows in (forecasts, diagnostics):
+            if len(rows) != len(groups) or {(r["borough"], r["complaint_type_group"]) for r in rows} != groups:
+                raise QualityError("Incomplete forecast or diagnostic group coverage")
+        if any(r["snapshot_id"] != snapshot_id or r["dataset_id"] != dataset_id
+               or r["target_date"] != context["target_date"] or type(r["y_pred"]) is not int or r["y_pred"] < 0
+               for r in forecasts):
+            raise QualityError("Invalid forecast counts or publication lineage")
+        total = sum(r["y_pred"] for r in forecasts)
+        if total != result["forecast_total"] or total != manifest["forecast_total"]:
+            raise QualityError("Forecast total does not match its published rows")
+        return {"status": "completed", "forecast_run_id": run_id, "snapshot_id": snapshot_id,
+            "dataset_id": dataset_id, "forecast_rows": len(forecasts), "diagnostic_rows": len(diagnostics),
+            "forecast_total": total, "data_through_date": snap["data_through_date"],
+            "provisional_days": snap["provisional_days"]}

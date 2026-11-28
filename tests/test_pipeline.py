@@ -124,6 +124,13 @@ def test_full_native_cli_smoke(mongo, config, tmp_path):
         assert all(isinstance(f["y_pred"], int) and f["y_pred"] >= 0 for f in forecasts)
         assert mongo.db.model_runs.count_documents({"run_id": "smoke"}) == 3
         assert mongo.db.diagnostics.count_documents({"run_id": "smoke"}) == len(config.groups)
+        snapshot_id = json.loads(manifests[0].read_text())["snapshot_id"]
+        verification = tmp_path / "verification.json"
+        result = subprocess.run([sys.executable, "main_refresh.py", "verify", "--config", str(settings),
+            "--snapshot-id", snapshot_id, "--forecast-run-id", "smoke", "--output", str(verification)],
+            cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert json.loads(verification.read_text())["forecast_rows"] == len(config.groups)
         for command in commands:
             result = subprocess.run([sys.executable, *command, "--resume"], cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
             assert result.returncode == 0, result.stdout + result.stderr
