@@ -11,7 +11,7 @@ const svgNode = (tag, attributes = {}) => {
 
 export function mountForecastMap(root, { onBorough, onCategory }) {
   root.innerHTML = `
-    <div class="at-date"><span>TOMORROW</span><strong class="at-date-label"></strong></div>
+    <header class="at-date"><span>FORECAST FOR TOMORROW</span><h1><time class="at-date-label"></time></h1><p>Expected NYC 311 service requests, one day ahead.</p></header>
     <section class="at-explorer" aria-label="Geographic forecast and request types">
       <div class="at-mapbar"><div><h3>Where to expect requests</h3><p class="at-active-filter"></p></div><button type="button" class="at-back" hidden>← All NYC</button></div>
       <div class="at-filter-row"><label class="at-type-label">Request type<select class="at-type-select" aria-label="Request type"><option value="">All request types</option></select></label><div class="at-filter-total"><span>Selected type · all NYC</span><strong class="at-city-count"></strong><span>forecast requests</span></div></div>
@@ -127,7 +127,8 @@ export function mountForecastMap(root, { onBorough, onCategory }) {
     const selectedCategory = categories.find(item => item.key === category), name = selectedCategory?.name || 'All requests';
     const total = measure(run, borough, category), city = measure(run, '', category), scope = measure(run, borough);
     root.style.setProperty('--at-measure', selectedCategory ? `var(--at-${selectedCategory.color})` : 'var(--at-blue)');
-    $('.at-date-label').textContent = dateLabel;$('.at-issued').textContent = issuedLabel;
+    $('.at-date-label').textContent = dateLabel;$('.at-date-label').dateTime = run.target_date;
+    $('.at-issued').textContent = issuedLabel;
     $('.at-type-select').value = category;$('.at-city-count').textContent = number(city);
     $('.at-place').textContent = boroughNames[borough];$('.at-measure-name').textContent = name;$('.at-total').textContent = number(total);
     $('.at-active-filter').textContent = selectedCategory ? `${name} · compare across NYC` : 'All categories';
