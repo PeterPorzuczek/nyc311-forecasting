@@ -9,14 +9,27 @@ table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}th,td{t
 th{background:#f4f5f7}th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}td.num{white-space:nowrap}
 .table-scroll{max-width:100%;overflow-x:auto;border:1px solid #e4e8ed;border-radius:6px}
 .table-scroll:focus-visible{outline:2px solid #3565a6;outline-offset:3px}
-.table-hint{display:none;font-size:13px;margin:12px 0 8px}
+.cell-label{display:none}
 details{margin-top:20px}summary{cursor:pointer;padding:8px 0}details table{min-width:700px}
 article>p,h1,h2{overflow-wrap:anywhere}nav input{min-width:0;max-width:100%;box-sizing:border-box}
 .meta{display:flex;gap:30px;flex-wrap:wrap}.muted{color:#66758a}.error{color:#a92121}.notice{background:#fff5df;border-left:4px solid #be7b00;padding:14px;color:#704900}
 @media(max-width:800px){
   body{padding:16px}article{padding:16px}h1{font-size:28px}h2{font-size:21px}
   nav{gap:8px;margin:20px 0}nav input{flex:1 1 180px}button,input{min-height:44px}
-  .table-hint{display:block}
+  .table-scroll{border:0;overflow:visible}
+  .table-scroll table,.table-scroll tbody{display:block;min-width:0;width:100%}
+  .table-scroll thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .table-scroll tbody{display:grid;gap:12px}
+  .table-scroll tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding:12px;border:1px solid #dce3eb;border-radius:8px}
+  .table-scroll td{min-width:0;padding:0;border:0;text-align:left;white-space:normal;overflow-wrap:anywhere}
+  .table-scroll td:nth-child(1),.table-scroll td:nth-child(2),.forecast-table td:last-child{grid-column:1/-1}
+  .table-scroll td:nth-child(1){color:#526174;font-size:12px;font-weight:600;letter-spacing:.04em}
+  .table-scroll td:nth-child(2){font-size:16px;font-weight:600;margin-top:-4px;margin-bottom:4px}
+  .cell-label{display:block;font-size:12px;font-weight:400;color:#526174;margin-bottom:4px}
+  .table-scroll td:nth-child(-n+2) .cell-label{display:none}
+  .table-scroll td.num .cell-value{font-size:20px;font-weight:600}
+  .forecast-table td:last-child{border-top:1px solid #e4e8ed;padding-top:8px;color:#526174;font-size:13px}
+  .forecast-table td:last-child .cell-label{display:inline;margin-right:6px}
 }
 @media(max-width:600px){nav input{flex-basis:100%}nav button{flex:1}}
 @media(max-width:360px){body{padding:12px}article{padding:12px}}
@@ -29,7 +42,15 @@ let offset=0; const limit=10;
 const el=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n};
 const fmt=n=>n==null?'—':Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
 const count=n=>n==null?'—':Number(n).toLocaleString('en-US',{maximumFractionDigits:0});
-const tableRegion=(table,label)=>{const region=el('div','','table-scroll');region.tabIndex=0;region.setAttribute('role','region');region.setAttribute('aria-label',label);region.append(table);const wrap=el('div','');wrap.append(el('p','Swipe or scroll horizontally to see all columns.','table-hint muted'),region);return wrap};
+const tableRegion=(table,label)=>{
+  table.setAttribute('role','table');table.setAttribute('aria-label',label);
+  for(const group of [table.tHead,...table.tBodies])group.setAttribute('role','rowgroup');
+  const headings=[...table.tHead.rows[0].cells].map(th=>{th.setAttribute('role','columnheader');return th.textContent});
+  for(const row of table.rows){row.setAttribute('role','row');if(row.parentNode===table.tHead)continue;
+    for(const [i,cell] of [...row.cells].entries()){cell.setAttribute('role','cell');const value=el('span',cell.textContent,'cell-value'),name=el('span',headings[i],'cell-label');name.setAttribute('aria-hidden','true');cell.replaceChildren(name,value)}
+  }
+  const region=el('div','','table-scroll');region.tabIndex=0;region.setAttribute('role','region');region.setAttribute('aria-label',label);region.append(table);return region;
+};
 async function load(){const root=document.querySelector('#results'),status=document.querySelector('#status');root.replaceChildren();status.textContent='Loading…';
 try{const q=new URLSearchParams({offset,limit});const id=document.querySelector('#run').value.trim();if(id)q.set('run_id',id);
 const response=await fetch('/api/prediction-results?'+q);if(!response.ok)throw Error('Unable to load results');const runs=await response.json();
@@ -43,7 +64,7 @@ card.append(el('p',`Data through: ${run.data_through_date} · Horizon from data:
 if(run.actual_status==='provisional')card.append(el('p',`Observed so far: ${count(run.observed_total)} requests. Provisional source data — counts may still change. Forecast errors are not scored until the data passes the admission checks.`,'notice'));
 else if(run.actual_status==='admitted'){const m=run.actual_metrics||{};card.append(el('p',`Actual total: ${count(run.observed_total)} · MAE for this forecast: ${fmt(m.mae)} · WAPE: ${m.wape==null?'—':fmt(100*m.wape)+'%'}`));card.append(el('p','Observed counts passed the configured checks; later source revisions remain possible.','muted'))}
 else card.append(el('p','Awaiting source data for the forecast date.','muted'));
-const table=el('table',''),head=table.createTHead().insertRow(),body=table.createTBody();for(const [i,label] of ['Borough','Category','Forecast requests','Observed requests','Data status'].entries()){const th=el('th',label,i===2||i===3?'num':'');th.scope='col';head.append(th)}
+const table=el('table','','forecast-table'),head=table.createTHead().insertRow(),body=table.createTBody();for(const [i,label] of ['Borough','Category','Forecast requests','Observed requests','Data status'].entries()){const th=el('th',label,i===2||i===3?'num':'');th.scope='col';head.append(th)}
 for(const f of run.forecasts){const tr=body.insertRow();tr.append(el('td',f.borough),el('td',f.complaint_type_group),el('td',count(f.y_pred),'num'),el('td',count(f.observed_count),'num'),el('td',f.label_status==='admitted'?'Admitted for evaluation':f.label_status==='provisional'?'Provisional':'Awaiting data'))}card.append(tableRegion(table,`Forecast and observed requests for ${run.target_date}`));
 const diagnostics=run.diagnostics||[];if(diagnostics.length){const details=el('details','');details.append(el('summary','Request history diagnostics'));const dt=el('table',''),dh=dt.createTHead().insertRow(),db=dt.createTBody();for(const [i,label] of ['Borough','Category','Complete days','Zero-count days','28-day mean','Mean shift'].entries()){const th=el('th',label,i>=2?'num':'');th.scope='col';dh.append(th)}for(const d of diagnostics){const tr=db.insertRow(),c=d.counts||{},s=d.stability||{};tr.append(el('td',d.borough),el('td',d.complaint_type_group),el('td',count(c.n),'num'),el('td',count(c.zero_days),'num'),el('td',fmt(s.recent_mean),'num'),el('td',fmt(s.mean_shift),'num'))}details.append(el('p','Means and their changes describe historical data and may be fractional. Forecast request counts are integers.'),tableRegion(dt,`Request history diagnostics for ${run.target_date}`));card.append(details)}root.append(card)}
 }catch(e){status.textContent=e.message;status.className='error'}}
