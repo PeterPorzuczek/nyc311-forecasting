@@ -1,8 +1,9 @@
 #forecast-map{--at-paper:var(--outlook-panel);--at-ink:var(--outlook-ink);--at-muted:var(--outlook-muted);--at-rule:var(--outlook-border);--at-blue:var(--outlook-brand);--at-soft:var(--outlook-active);--at-water:light-dark(#edf4f8,#182735);--at-land:light-dark(#dce6ed,#344b5c);--at-selected:light-dark(#9fc7e4,#456e92);--at-other:light-dark(#788b9d,#aab7c3);--at-parking:light-dark(#397bc0,#95c5ff);--at-residential:light-dark(#9a6bac,#d0b1e3);--at-driveway:light-dark(#c1843e,#e9bb80);--at-street:light-dark(#479789,#8fd5c7);--at-commercial:light-dark(#be6b78,#eba7b3);color:var(--at-ink)}
 #forecast-map button,#forecast-map select{font:inherit;color:inherit;cursor:pointer}
-#forecast-map .at-date{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 14px;font-size:13px}
-#forecast-map .at-date>span{font-size:11px;letter-spacing:.04em;background:var(--at-soft);color:var(--at-blue);padding:5px 9px;border-radius:5px}
-#forecast-map .at-date strong{font-weight:500}
+#forecast-map .at-date{margin:4px 0 24px;padding:22px 26px;background:var(--at-soft);border-left:4px solid var(--at-blue);border-radius:0 12px 12px 0}
+#forecast-map .at-date>span{font-size:13px;letter-spacing:.09em;font-weight:700;color:var(--at-blue)}
+#forecast-map .at-date h1{margin:7px 0 9px;font-size:clamp(30px,4vw,46px);font-weight:650;line-height:1.15;letter-spacing:-.035em;text-wrap:balance}
+#forecast-map .at-date p{font-size:14px;color:var(--at-muted)}
 #forecast-map .at-explorer{background:var(--at-paper);border:1px solid var(--at-rule);border-radius:14px;overflow:hidden}
 #forecast-map .at-mapbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;flex-wrap:wrap}
 #forecast-map .at-mapbar h3{font-size:15px;font-weight:600}
@@ -60,6 +61,7 @@
 #forecast-map .at-issued,#forecast-map .at-source{font-size:11px;color:var(--at-muted);margin-top:6px;overflow-wrap:anywhere}
 #forecast-map .at-source a{color:inherit;text-underline-offset:3px}
 @media(max-width:700px){
+ #forecast-map .at-date{padding:18px 16px;margin-bottom:18px}
  #forecast-map .at-layout{grid-template-columns:1fr;grid-template-areas:"summary" "map" "mix"}
  #forecast-map .at-map-column{border-right:0}
  #forecast-map .at-map-stage{height:330px}

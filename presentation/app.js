@@ -22,6 +22,7 @@ const number = value => value == null ? '—' : Number(value).toLocaleString('en
 const decimal = value => value == null ? '—' : Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const dateObject = date => new Date(`${date}T12:00:00Z`);
 const dateLabel = date => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(dateObject(date));
+const forecastDateLabel = date => new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(dateObject(date));
 const weekName = date => new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(dateObject(date));
 const shortDate = date => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(dateObject(date));
 const issuedLabel = value => {
@@ -171,7 +172,7 @@ function render(run, comparisons = [], comparisonState = 'ready') {
       : totals.status === 'provisional' ? 'Provisional observations — these counts may still increase.'
         : 'Forecast available. Observed counts will appear when source data arrives.';
   if (future) forecastMap.update({ run, borough: state.borough, category: state.category,
-    dateLabel: dateLabel(target), issuedLabel: $('.outlook-issued').textContent, referenceLabel,
+    dateLabel: forecastDateLabel(target), issuedLabel: $('.outlook-issued').textContent, referenceLabel,
     referenceValue: reference ? measure(reference, state.borough, state.category, 'observed_count') : null,
     comparisonNote: $('.outlook-context-note').textContent });
 
