@@ -1,9 +1,11 @@
 import argparse
 import json
 import sys
+from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -43,13 +45,33 @@ def get_results(db, run_id=None, offset=0, limit=20):
     return runs
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--config")
-    parser.add_argument("--port", type=int, default=30130)
-    parser.add_argument("--host", choices=["127.0.0.1", "0.0.0.0"], default="127.0.0.1")
-    args = parser.parse_args()
-    store = MongoDBHandler(load_config(args.config))
+def get_calendar(db, now=None, business_timezone="America/New_York"):
+    local_zone = ZoneInfo(business_timezone)
+    today = (now or datetime.now(timezone.utc)).astimezone(local_zone).date()
+    tomorrow = today + timedelta(days=1)
+    rows = db.prediction_results.find(
+        {"status": "completed", "purpose": "production"},
+        {"_id": 0, "run_id": 1, "target_date": 1, "issued_at": 1},
+    ).sort([("target_date", -1), ("issued_at", -1), ("_id", 1)])
+    runs = []
+    for row in rows:
+        try:
+            valid = date.fromisoformat(row["target_date"]).isoformat() == row["target_date"]
+        except (KeyError, TypeError, ValueError):
+            valid = False
+        if valid and row.get("run_id") and row.get("issued_at"):
+            runs.append(row)
+    return {"today": today.isoformat(), "tomorrow": tomorrow.isoformat(), "timezone": business_timezone,
+            "refresh_at": datetime.combine(tomorrow, datetime.min.time(), tzinfo=local_zone).isoformat(),
+            "runs": runs}
+
+
+def make_handler(store):
+    assets = {"/": ("index.html", "text/html; charset=utf-8"),
+              "/index.html": ("index.html", "text/html; charset=utf-8"),
+              "/styles.css": ("styles.css", "text/css; charset=utf-8"),
+              "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+              "/outlook.mjs": ("outlook.mjs", "text/javascript; charset=utf-8")}
 
     class Handler(BaseHTTPRequestHandler):
         def respond(self, status, body, content_type):
@@ -58,6 +80,7 @@ def main():
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(content)))
             self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(content)
 
@@ -67,8 +90,12 @@ def main():
                 if parsed.path == "/health":
                     store.healthcheck()
                     self.respond(200, "ok", "text/plain")
-                elif parsed.path in ("/", "/index.html"):
-                    self.respond(200, (Path(__file__).parent / "index.html").read_text(encoding="utf-8"), "text/html; charset=utf-8")
+                elif parsed.path in assets:
+                    name, content_type = assets[parsed.path]
+                    self.respond(200, (Path(__file__).parent / name).read_text(encoding="utf-8"), content_type)
+                elif parsed.path == "/api/forecast-calendar":
+                    result = get_calendar(store.db, business_timezone=store.config.business_timezone)
+                    self.respond(200, json.dumps(result, default=str), "application/json")
                 elif parsed.path == "/api/prediction-results":
                     params = parse_qs(parsed.query)
                     offset = int(params.get("offset", [0])[0])
@@ -84,8 +111,19 @@ def main():
             except Exception:
                 self.respond(503, "Results unavailable", "text/plain")
 
+    return Handler
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config")
+    parser.add_argument("--port", type=int, default=30130)
+    parser.add_argument("--host", choices=["127.0.0.1", "0.0.0.0"], default="127.0.0.1")
+    args = parser.parse_args()
+    store = MongoDBHandler(load_config(args.config))
+
     try:
-        ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()
+        ThreadingHTTPServer((args.host, args.port), make_handler(store)).serve_forever()
     finally:
         store.close()
 

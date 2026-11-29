@@ -1,0 +1,97 @@
+#forecast-app{--outlook-bg:light-dark(#f4f5f7,#151d28);--outlook-panel:light-dark(#fff,#202b3a);--outlook-ink:light-dark(#172437,#edf2fa);--outlook-muted:light-dark(#58697d,#b8c8dc);--outlook-border:light-dark(#dce4ed,#415168);--outlook-brand:light-dark(#244f88,#a7ccff);--outlook-active:light-dark(#eaf1fb,#2b405e);--outlook-caution:light-dark(#765019,#ecd09c);font:15px/1.5 system-ui,sans-serif;color:var(--outlook-ink);background:var(--outlook-bg);padding:24px;border-radius:14px;box-sizing:border-box}
+#forecast-app *{box-sizing:border-box}
+#forecast-app [hidden]{display:none!important}
+#forecast-app h2,#forecast-app h3,#forecast-app p{margin:0}
+#forecast-app .outlook-brand{font-size:12px;letter-spacing:.08em;font-weight:600;color:var(--outlook-muted)}
+#forecast-app .outlook-header{margin-bottom:24px;padding-right:80px}
+#forecast-app .outlook-header h2{font-size:26px;letter-spacing:-.03em;font-weight:600;margin-top:5px}
+#forecast-app .outlook-toolbar{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+#forecast-app button,#forecast-app select{font:inherit;color:var(--outlook-ink);background:var(--outlook-panel);border:1px solid var(--outlook-border);border-radius:7px;min-height:44px;padding:9px 14px}
+#forecast-app button{cursor:pointer}
+#forecast-app button:disabled{opacity:.45;cursor:default}
+#forecast-app button:focus-visible,#forecast-app select:focus-visible,#forecast-app summary:focus-visible{outline:2px solid var(--outlook-brand);outline-offset:3px}
+#forecast-app .outlook-modes{display:flex;gap:6px;padding:4px;background:var(--outlook-panel);border:1px solid var(--outlook-border);border-radius:10px}
+#forecast-app .outlook-modes button{border:0;background:transparent;padding:8px 20px}
+#forecast-app .outlook-modes button[aria-pressed=true]{background:var(--outlook-brand);color:var(--outlook-panel);font-weight:600}
+#forecast-app .outlook-location{display:grid;gap:5px;font-size:12px;color:var(--outlook-muted);min-width:210px}
+#forecast-app .outlook-location select{width:100%;font-size:15px}
+#forecast-app .outlook-date-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;max-width:400px;margin-bottom:16px;align-items:center}
+#forecast-app .outlook-date-nav select{min-width:0;width:100%}
+#forecast-app .outlook-date-nav button{padding:6px}
+#forecast-app .outlook-hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:26px;background:var(--outlook-panel);border:1px solid var(--outlook-border);border-radius:12px;padding:26px;align-items:center}
+#forecast-app .outlook-kicker{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--outlook-muted);margin-bottom:12px}
+#forecast-app .outlook-kicker strong{font-weight:600;color:var(--outlook-brand);background:var(--outlook-active);padding:3px 9px;border-radius:5px}
+#forecast-app .outlook-total{font-size:52px;line-height:1.1;font-weight:600;letter-spacing:-.04em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#forecast-app .outlook-total-label{font-size:15px;margin-top:6px}
+#forecast-app .outlook-issued{color:var(--outlook-muted);font-size:12px;margin-top:12px}
+#forecast-app .outlook-context{border-left:1px solid var(--outlook-border);padding-left:26px;min-width:0}
+#forecast-app .outlook-context-label{color:var(--outlook-muted);font-size:12px}
+#forecast-app .outlook-context-value{font-size:28px;line-height:1.2;font-weight:600;font-variant-numeric:tabular-nums;margin-top:6px}
+#forecast-app .outlook-context-note{font-size:13px;margin-top:9px;color:var(--outlook-muted);overflow-wrap:anywhere}
+#forecast-app .outlook-section-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap;margin:24px 0 12px}
+#forecast-app .outlook-section-head h3{font-size:18px;font-weight:600}
+#forecast-app .outlook-section-head span{font-size:12px;color:var(--outlook-muted)}
+#forecast-app .outlook-category-panel{background:var(--outlook-panel);border:1px solid var(--outlook-border);border-radius:10px;overflow:hidden}
+#forecast-app table{border-collapse:collapse;width:100%;font-size:14px;color:var(--outlook-ink)}
+#forecast-app th,#forecast-app td{text-align:left;padding:15px 18px;border-bottom:1px solid var(--outlook-border);vertical-align:middle}
+#forecast-app th{font-size:12px;color:var(--outlook-muted);font-weight:400;background:color-mix(in srgb,var(--outlook-bg) 60%,var(--outlook-panel))}
+#forecast-app tr:last-child td{border-bottom:0}
+#forecast-app td:first-child{font-weight:600}
+#forecast-app td:nth-child(2),#forecast-app td:nth-child(3),#forecast-app th:nth-child(2),#forecast-app th:nth-child(3){text-align:right;font-variant-numeric:tabular-nums}
+#forecast-app td:nth-child(2){font-weight:600;font-size:23px;color:var(--outlook-brand)}
+#forecast-app td:nth-child(4){font-size:13px;color:var(--outlook-muted);font-variant-numeric:tabular-nums}
+#forecast-app .outlook-cell-label{display:none}
+#forecast-app .outlook-status{font-size:13px;color:var(--outlook-muted);margin:14px 0 0}
+#forecast-app .outlook-status[data-status=provisional]{color:var(--outlook-caution)}
+#forecast-app .outlook-context-details,#forecast-app .outlook-full-results,#forecast-app .outlook-technical{margin-top:14px;border:1px solid var(--outlook-border);border-radius:8px;background:var(--outlook-panel);padding:0 16px}
+#forecast-app summary{cursor:pointer;min-height:48px;padding:12px 0;font-size:13px}
+#forecast-app .outlook-weekday-rows{padding-bottom:12px}
+#forecast-app .outlook-weekday-row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;padding:7px 0;font-variant-numeric:tabular-nums}
+#forecast-app .outlook-details-copy{font-size:12px;color:var(--outlook-muted);padding-bottom:14px;overflow-wrap:anywhere}
+#forecast-app .outlook-prototype-note{font-size:11px;color:var(--outlook-muted);margin-top:18px}
+#forecast-app .outlook-sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:700px){
+ #forecast-app{padding:16px}
+ #forecast-app .outlook-header{padding-right:60px;margin-bottom:18px}
+ #forecast-app .outlook-header h2{font-size:23px}
+ #forecast-app .outlook-toolbar{align-items:stretch;gap:12px}
+ #forecast-app .outlook-modes{width:100%}
+ #forecast-app .outlook-modes button{flex:1;padding:8px}
+ #forecast-app .outlook-location{width:100%;min-width:0}
+ #forecast-app .outlook-location select{font-size:16px}
+ #forecast-app .outlook-hero{grid-template-columns:1fr;gap:18px;padding:20px}
+ #forecast-app .outlook-total{font-size:46px}
+ #forecast-app .outlook-context{padding:16px 0 0;border-left:0;border-top:1px solid var(--outlook-border)}
+ #forecast-app .outlook-context-value{font-size:24px}
+ #forecast-app .outlook-category-panel{border:0;background:transparent;overflow:visible}
+ #forecast-app table,#forecast-app tbody{display:block}
+ #forecast-app thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #forecast-app tbody{display:grid;gap:10px}
+ #forecast-app tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;background:var(--outlook-panel);border:1px solid var(--outlook-border);border-radius:8px;padding:14px}
+ #forecast-app td{padding:0;border:0;min-width:0;overflow-wrap:anywhere}
+ #forecast-app td:first-child,#forecast-app td:nth-child(4){grid-column:1/-1}
+ #forecast-app td:first-child{font-size:15px}
+ #forecast-app td:nth-child(2),#forecast-app td:nth-child(3){text-align:left;font-size:25px;font-weight:600}
+ #forecast-app td:nth-child(3){color:var(--outlook-ink)}
+ #forecast-app td:nth-child(4){border-top:1px solid var(--outlook-border);padding-top:8px}
+ #forecast-app .outlook-cell-label{display:block;font-size:11px;color:var(--outlook-muted);font-weight:400;margin-bottom:3px}
+}
+@media(max-width:360px){#forecast-app{padding:12px}#forecast-app .outlook-hero{padding:16px}#forecast-app th,#forecast-app td{word-break:normal}}
+#forecast-app .outlook-full-table{margin-bottom:14px}
+#forecast-app .outlook-full-table th,#forecast-app .outlook-full-table td{padding:12px 6px;text-align:left}
+#forecast-app .outlook-full-table td{font-size:14px;font-weight:400;color:var(--outlook-ink)}
+#forecast-app .outlook-full-table th:nth-child(3),#forecast-app .outlook-full-table th:nth-child(4),#forecast-app .outlook-full-table td:nth-child(3),#forecast-app .outlook-full-table td:nth-child(4){text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:700px){
+ #forecast-app .outlook-full-table td{padding:0}
+ #forecast-app .outlook-full-table td:nth-child(1){grid-column:1/-1;font-size:12px;color:var(--outlook-muted)}
+ #forecast-app .outlook-full-table td:nth-child(2){grid-column:1/-1;font-size:15px;font-weight:600}
+ #forecast-app .outlook-full-table td:nth-child(3),#forecast-app .outlook-full-table td:nth-child(4){grid-column:auto;text-align:left;font-size:22px;font-weight:600;border:0;padding:0}
+ #forecast-app .outlook-full-table td:nth-child(5){grid-column:1/-1;font-size:12px;color:var(--outlook-muted);border-top:1px solid var(--outlook-border);padding-top:8px}
+}
+
+body{margin:0;padding:24px;background:light-dark(#f4f5f7,#151d28);color-scheme:light dark}main{max-width:1160px;margin:auto}
+#forecast-app .outlook-load-status{margin:12px 0;color:var(--outlook-muted)}
+#forecast-app .outlook-error{color:var(--outlook-caution)}
+#forecast-app .outlook-version{display:grid;gap:6px;margin:8px 0 14px;max-width:100%}#forecast-app .outlook-version select{min-width:0;width:100%;font-size:13px}
+#forecast-app .outlook-diagnostics td:nth-child(n+3),#forecast-app .outlook-diagnostics th:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:700px){body{padding:0}#forecast-app{border-radius:0}#forecast-app .outlook-diagnostics td:nth-child(n+3){grid-column:auto;text-align:left;font-size:20px;font-weight:600;border:0;padding:0;color:var(--outlook-ink)}}
