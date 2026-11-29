@@ -25,7 +25,7 @@ export function aggregateRows(rows) {
 }
 
 export function difference(forecast, observed) {
-  if (observed === null || observed === undefined) return null;
+  if (!Number.isFinite(forecast) || !Number.isFinite(observed)) return null;
   const delta = forecast - observed;
   return { delta, percent: observed > 0 ? delta / observed * 100 : null };
 }
@@ -48,10 +48,11 @@ function sameCoverage(currentRows, referenceRows) {
     && expected.size === actual.size && [...expected].every(value => actual.has(value));
 }
 
-export async function findComparisons(calendar, current, borough, loadRun, signal) {
+export async function findComparisons(calendar, current, borough, loadRun, signal, category = '') {
   const result = [];
   let incomplete = false;
-  const currentRows = scopeRows(current, borough);
+  const selectedRows = run => scopeRows(run, borough).filter(row => !category || row.complaint_type_group === category);
+  const currentRows = selectedRows(current);
   for (const metadata of matchingWeekdays(calendar, current.target_date)) {
     signal?.throwIfAborted();
     let reference;
@@ -64,9 +65,10 @@ export async function findComparisons(calendar, current, borough, loadRun, signa
       continue;
     }
     signal?.throwIfAborted();
-    const rows = scopeRows(reference, borough);
+    const rows = selectedRows(reference);
     if (reference.target_date === metadata.target_date && sameCoverage(currentRows, rows)
-        && aggregateRows(rows).status === 'admitted') result.push(reference);
+        && rows.every(row => row.label_status === 'admitted' && Number.isSafeInteger(row.observed_count)
+          && row.observed_count >= 0)) result.push(reference);
     if (result.length === 4) break;
   }
   return { runs: result, incomplete };

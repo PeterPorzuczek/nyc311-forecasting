@@ -39,6 +39,8 @@ test('zero is a real observation; a zero denominator does not create infinite pe
   assert.deepEqual(aggregateRows([row('A', 0, 0)]), { forecast: 0, observed: 0, status: 'admitted' });
   assert.deepEqual(difference(5, 0), { delta: 5, percent: null });
   assert.equal(difference(5, null), null);
+  assert.equal(difference(null, 10), null);
+  assert.equal(difference(NaN, 10), null);
   assert.deepEqual(difference(12, 10), { delta: 2, percent: 20 });
 });
 
@@ -87,4 +89,22 @@ test('all unavailable comparisons report incomplete history while cancellation s
   await assert.rejects(findComparisons(calendar, current, '', async () => {
     pending.abort();throw new Error('offline');
   }, pending.signal), { name: 'AbortError' });
+});
+
+test('a category uses its latest checked weekday even when another category is still provisional', async () => {
+  const current = run('2026-11-30', [row('A', 10, null), row('B', 20, null)]);
+  const references = [run('2026-11-23', [row('A', 8, 7), row('B', 8, 2, 'provisional')]),
+    run('2026-11-16', [row('A', 8, 5), row('B', 8, 6)])];
+  const result = await findComparisons({ ...calendar, runs: references }, current, 'QUEENS',
+    async id => references.find(r => r.run_id === id), undefined, 'A');
+  assert.deepEqual(result.runs.map(r => r.target_date), ['2026-11-23', '2026-11-16']);
+});
+
+test('fractional or negative admitted counts cannot displace usable older weekday comparisons', async () => {
+  const current = run('2026-11-30', [row('A', 10, null)]);
+  for (const invalid of [1.5, -1]) {
+    const references = [run('2026-11-23', [row('A', 8, invalid)]), run('2026-11-16', [row('A', 8, 5)])];
+    const result = await findComparisons({ ...calendar, runs: references }, current, '', async id => references.find(r => r.run_id === id));
+    assert.deepEqual(result.runs.map(r => r.target_date), ['2026-11-16']);
+  }
 });
