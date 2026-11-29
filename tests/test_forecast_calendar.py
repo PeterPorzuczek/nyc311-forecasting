@@ -57,7 +57,9 @@ def test_outlook_http_preserves_existing_contract_and_explicit_asset_allowlist(m
     base = f'http://127.0.0.1:{server.server_port}'
     try:
         for path, mime in [('/', 'text/html'), ('/styles.css', 'text/css'), ('/app.js', 'text/javascript'),
-                           ('/outlook.mjs', 'text/javascript')]:
+                           ('/outlook.mjs', 'text/javascript'), ('/map-model.mjs', 'text/javascript'),
+                           ('/forecast-map.mjs', 'text/javascript'), ('/boroughs.mjs', 'text/javascript'),
+                           ('/map.css', 'text/css')]:
             with urlopen(base + path) as response:
                 assert response.status == 200
                 assert mime in response.headers['Content-Type']
