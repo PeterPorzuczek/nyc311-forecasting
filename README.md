@@ -197,3 +197,23 @@ the four-week mean. `production.json` preserves the best frozen CatBoost candida
 for future comparisons. Validation MAE: baseline 38.7169, CatBoost 38.8909.
 Holdout MAE: baseline 41.7004, CatBoost 41.3780. The selection threshold was not changed
 after viewing holdout results.
+
+## Tomorrow-first frontend
+
+The default view selects the exact next calendar date in `America/New_York`. If that production forecast has not been published, it shows an explicit unavailable state; it never relabels an older run as tomorrow. The location preference is stored locally in the browser.
+
+History navigates forecast target dates, retaining the location. Completed production versions remain available under **Model & publication details**. **Full results**, below **Same weekday history**, always contains all borough/category rows for the selected date; it starts collapsed and closes when the date changes. Mobile uses cards and desktop uses rows. Existing diagnostics remain in secondary details.
+
+The checked weekday reference uses the latest published version for each prior matching weekday, with the same group coverage and admitted observations. Up to four qualified dates are shown; absent observations remain absent, and provisional data is never a comparison baseline. The visible reference date identifies comparisons more than one week back. If a historical request fails, available checked comparisons remain visible with a partial-history notice and retry action.
+
+`/api/forecast-calendar` provides lightweight date/version metadata, New York today/tomorrow, and `refresh_at` for the next local midnight (including daylight saving changes). The existing `/api/prediction-results` and `/health` contracts are unchanged. The browser fetches the selected run and weekday references only, and refreshes at midnight, while visible, or on return to the tab. A failed refresh invalidates the old calendar, so an expired forecast cannot reappear as tomorrow.
+
+Frontend checks (Node 20+; no Node dependency is needed in production):
+
+```sh
+node --test tests/test_outlook.mjs
+# Optional browser checks with an installed Playwright package and Chromium:
+node tests/check_outlook_browser.cjs /absolute/path/to/playwright
+```
+
+Browser checks use synthetic aggregate fixtures and intercepted local responses; they do not contact production, MongoDB or Jenkins. Python calendar/HTTP tests use the reserved native Mongo test fixtures described above.
