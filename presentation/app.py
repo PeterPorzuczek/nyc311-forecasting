@@ -71,7 +71,11 @@ def make_handler(store):
               "/index.html": ("index.html", "text/html; charset=utf-8"),
               "/styles.css": ("styles.css", "text/css; charset=utf-8"),
               "/app.js": ("app.js", "text/javascript; charset=utf-8"),
-              "/outlook.mjs": ("outlook.mjs", "text/javascript; charset=utf-8")}
+              "/outlook.mjs": ("outlook.mjs", "text/javascript; charset=utf-8"),
+              "/map-model.mjs": ("map-model.mjs", "text/javascript; charset=utf-8"),
+              "/forecast-map.mjs": ("forecast-map.mjs", "text/javascript; charset=utf-8"),
+              "/boroughs.mjs": ("boroughs.mjs", "text/javascript; charset=utf-8"),
+              "/map.css": ("map.css", "text/css; charset=utf-8")}
 
     class Handler(BaseHTTPRequestHandler):
         def respond(self, status, body, content_type):

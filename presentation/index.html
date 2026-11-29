@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NYC 311 — tomorrow’s service requests</title><link rel="stylesheet" href="/styles.css"><script type="module" src="/app.js"></script></head>
+<title>NYC 311 — tomorrow’s service requests</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/map.css"><script type="module" src="/app.js"></script></head>
 <body><main><div id="forecast-app" aria-label="NYC 311 next-day forecast">
 
 <header class="outlook-header"><div class="outlook-brand">NYC 311 · DAILY OUTLOOK</div><h2>What to expect next.</h2></header>
@@ -12,6 +12,8 @@
 <p class="outlook-announcement outlook-sr-only" role="status"></p>
 <p class="outlook-load-status" role="status">Loading forecasts…</p><button type="button" class="outlook-retry" hidden>Try again</button>
 <section class="outlook-view" hidden>
+<section id="forecast-map" aria-label="Tomorrow forecast map" hidden></section>
+<div class="outlook-classic">
 <section class="outlook-hero" aria-label="Selected forecast summary">
   <div><div class="outlook-kicker"><strong class="outlook-period">TOMORROW</strong><span class="outlook-date-label"></span></div><div class="outlook-total"></div><div class="outlook-total-label"></div><div class="outlook-issued"></div></div>
   <div class="outlook-context"><p class="outlook-context-label"></p><div class="outlook-context-value"></div><p class="outlook-context-note"></p></div>
@@ -19,6 +21,7 @@
 <p class="outlook-status"></p>
 <div class="outlook-section-head"><h3>Requests by category</h3><span class="outlook-scope"></span></div>
 <div class="outlook-category-panel"><table role="table" aria-label="Forecast requests by category"><thead role="rowgroup"></thead><tbody role="rowgroup"></tbody></table></div>
+</div>
 <details class="outlook-context-details"><summary class="outlook-weekday-title">Same weekday history</summary><div class="outlook-weekday-rows"></div><div class="outlook-details-copy outlook-weekday-note"></div></details>
 <details class="outlook-full-results"><summary class="outlook-full-title">Full results for this date</summary><p class="outlook-details-copy outlook-full-note"></p><table class="outlook-full-table" role="table" aria-label="Full forecast results by borough and category"><thead role="rowgroup"></thead><tbody role="rowgroup"></tbody></table></details>
 <details class="outlook-technical"><summary>Model &amp; publication details</summary><label class="outlook-version" hidden>Forecast version<select aria-label="Forecast version"></select></label><div class="outlook-details-copy outlook-model-info"></div><details class="outlook-diagnostic-details"><summary>Request history diagnostics</summary><p class="outlook-details-copy">Historical means may be fractional. Forecast request counts are integers.</p><div class="outlook-diagnostic-table"></div></details></details>

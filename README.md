@@ -211,9 +211,13 @@ The checked weekday reference uses the latest published version for each prior m
 Frontend checks (Node 20+; no Node dependency is needed in production):
 
 ```sh
-node --test tests/test_outlook.mjs
+node --test tests/test_outlook.mjs tests/test_map_model.mjs
 # Optional browser checks with an installed Playwright package and Chromium:
 node tests/check_outlook_browser.cjs /absolute/path/to/playwright
 ```
 
 Browser checks use synthetic aggregate fixtures and intercepted local responses; they do not contact production, MongoDB or Jenkins. Python calendar/HTTP tests use the reserved native Mongo test fixtures described above.
+
+Tomorrow includes an SVG borough map and a visible **Request type** filter. Filtering a type keeps all five borough counts visible, while selecting a location changes its profile and share of the NYC total. The filter also scopes checked weekday comparisons; History keeps its original date-based, all-category view. UNKNOWN counts remain outside the map and are included in city totals. Missing or invalid group coverage is displayed as unavailable rather than zero.
+
+Geometry is bundled locally from [NYC DCP borough boundaries, release 26c](https://data.cityofnewyork.us/City-Government/Borough-Boundaries/gthc-hcne), clipped to the shoreline and projected offline using d3-geo (D3 7.9.0). The SVG paths contain no request locations. The production frontend requires no map SDK, external tiles, CDN scripts, or additional dependencies. [Geometry provenance](docs/borough-map.md) describes the preparation.

@@ -1,0 +1,169 @@
+import { features } from './boroughs.mjs';
+import { boroughNames, categories, measure } from './map-model.mjs';
+
+const number = n => n == null ? '—' : n.toLocaleString('en-US');
+const percent = n => (100 * n).toFixed(1) + '%';
+const svgNode = (tag, attributes = {}) => {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  return node;
+};
+
+export function mountForecastMap(root, { onBorough, onCategory }) {
+  root.innerHTML = `
+    <div class="at-date"><span>TOMORROW</span><strong class="at-date-label"></strong></div>
+    <section class="at-explorer" aria-label="Geographic forecast and request types">
+      <div class="at-mapbar"><div><h3>Where to expect requests</h3><p class="at-active-filter"></p></div><button type="button" class="at-back" hidden>← All NYC</button></div>
+      <div class="at-filter-row"><label class="at-type-label">Request type<select class="at-type-select" aria-label="Request type"><option value="">All request types</option></select></label><div class="at-filter-total"><span>Selected type · all NYC</span><strong class="at-city-count"></strong><span>forecast requests</span></div></div>
+      <div class="at-layout">
+        <div class="at-map-column">
+          <div class="at-map-stage">
+            <svg class="at-map" role="group" aria-label="Forecast requests by borough"><title>New York City forecast</title><desc>Circles show totals for whole boroughs, not individual request locations. The Location selector provides the same borough selection.</desc><g class="at-map-layer"></g><g class="at-circles"></g><g class="at-leaders"></g></svg>
+            <div class="at-labels"></div><div class="at-zoom-label"></div><div class="at-north" aria-hidden="true">↑<br>N</div>
+            <div class="at-minimap" hidden><svg viewBox="60 0 680 640" role="img" aria-label="Selected borough within NYC"></svg><button type="button">← City overview</button></div>
+          </div>
+          <div class="at-map-legend"><span>Circle area = forecast requests</span><span>Borough totals, not street locations</span></div>
+        </div>
+        <div class="at-summary"><h3 class="at-place"></h3><p class="at-measure-name"></p><div class="at-total"></div><p class="at-total-unit">forecast requests</p><p class="at-share"></p></div>
+        <div class="at-mix"><div class="at-mix-header"><h3>What makes up the forecast</h3><button type="button" class="at-all" hidden>All categories</button></div><div class="at-categories"></div><p class="at-category-note"></p></div>
+      </div>
+      <div class="at-comparison"><span class="at-reference-label"></span><strong class="at-reference-value"></strong><span class="at-reference-note"></span></div>
+    </section>
+    <button type="button" class="at-unknown"></button><p class="at-issued"></p>
+    <p class="at-source">Boundaries: <a href="https://data.cityofnewyork.us/City-Government/Borough-Boundaries/gthc-hcne" target="_blank" rel="noopener noreferrer">NYC DCP · 26c</a></p>`;
+  const $ = selector => root.querySelector(selector);
+  const map = $('.at-map'), stage = $('.at-map-stage'), layer = $('.at-map-layer');
+  const nodes = new Map(), categoryNodes = new Map();
+  let current = null, transform = null, animation = 0;
+
+  for (const feature of features) {
+    const link = svgNode('a', { href: '#', 'aria-label': `Select ${feature.name}` });
+    const outline = svgNode('path', { d: feature.path, class: 'at-outline' });
+    link.append(outline);layer.append(link);
+    link.addEventListener('click', event => { event.preventDefault();onBorough(feature.key); });
+    const circle = svgNode('circle', { class: 'at-bubble' });$('.at-circles').append(circle);
+    const leader = svgNode('line', { class: 'at-connector' });$('.at-leaders').append(leader);
+    const label = document.createElement('button');label.type = 'button';label.className = 'at-map-label';
+    label.innerHTML = '<span></span><strong></strong>';label.onclick = () => onBorough(feature.key);$('.at-labels').append(label);
+    const mini = svgNode('path', { d: feature.path, class: 'at-mini-path' });$('.at-minimap svg').append(mini);
+    nodes.set(feature.key, { link, outline, circle, leader, label, mini });
+  }
+  for (const category of categories) {
+    const option = document.createElement('option');option.value = category.key;option.textContent = category.name;
+    $('.at-type-select').append(option);
+    const button = document.createElement('button');button.type = 'button';button.className = 'at-category';button.dataset.category = category.key;
+    button.style.setProperty('--cat-color', `var(--at-${category.color})`);
+    button.innerHTML = '<span class="at-cat-line"><span class="at-cat-name"></span><span class="at-cat-value"></span></span><span class="at-track" aria-hidden="true"><span class="at-fill"></span></span>';
+    button.querySelector('.at-cat-name').textContent = category.name;
+    button.onclick = () => onCategory(current?.category === category.key ? '' : category.key);
+    $('.at-categories').append(button);categoryNodes.set(category.key, button);
+  }
+  $('.at-type-select').onchange = event => onCategory(event.target.value);
+  $('.at-all').onclick = () => onCategory('');
+  $('.at-back').onclick = $('.at-minimap button').onclick = () => onBorough('');
+  $('.at-unknown').onclick = () => onBorough('UNKNOWN');
+
+  function draw(position, width, height) {
+    layer.setAttribute('transform', `translate(${position.x} ${position.y}) scale(${position.k})`);
+    const values = features.map(feature => measure(current.run, feature.key, current.category));
+    const maximum = Math.max(0, ...values.filter(value => value != null));
+    const maxRadius = Math.min(width * .092, 42);
+    const offsets = { BRONX: [.12, -.055], MANHATTAN: [-.17, -.015], QUEENS: [.13, .01], BROOKLYN: [.02, .115], 'STATEN ISLAND': [-.04, .09] };
+    features.forEach((feature, index) => {
+      const { circle, leader, label } = nodes.get(feature.key);
+      const visible = !position.zoom || feature.key === current.borough;
+      const x = feature.center[0] * position.k + position.x, y = feature.center[1] * position.k + position.y;
+      circle.setAttribute('cx', x);circle.setAttribute('cy', y);
+      circle.setAttribute('r', maximum && values[index] != null ? maxRadius * Math.sqrt(values[index] / maximum) : 0);
+      circle.style.display = visible ? '' : 'none';
+      const offset = position.zoom ? [0, 0] : offsets[feature.key];
+      const labelX = Math.max(feature.key === 'STATEN ISLAND' ? 57 : 49, Math.min(width - 49, x + offset[0] * width));
+      const labelY = Math.max(48, Math.min(height - 34, y + offset[1] * height));
+      label.style.left = `${labelX}px`;label.style.top = `${labelY}px`;label.hidden = !visible;
+      for (const [key, value] of Object.entries({ x1: x, y1: y, x2: labelX, y2: labelY })) leader.setAttribute(key, value);
+      leader.style.display = visible && !position.zoom ? '' : 'none';
+    });
+  }
+
+  function renderMap(animate = false) {
+    if (!current || root.hidden || !stage.clientWidth) return;
+    const width = stage.clientWidth, height = stage.clientHeight;
+    map.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    const selected = features.find(feature => feature.key === current.borough);
+    const zoom = Boolean(selected && !current.category);
+    for (const feature of features) {
+      const link = nodes.get(feature.key).link;
+      if (zoom && feature.key !== current.borough) {
+        link.removeAttribute('href');link.setAttribute('aria-hidden', 'true');
+      } else {
+        link.setAttribute('href', '#');link.removeAttribute('aria-hidden');
+      }
+    }
+    const bounds = zoom ? selected.bounds : [[85, 10], [715, 630]], padding = zoom ? 45 : 28;
+    const scale = Math.min((width - 2 * padding) / (bounds[1][0] - bounds[0][0]), (height - 2 * padding - (zoom ? 32 : 0)) / (bounds[1][1] - bounds[0][1]));
+    const target = { k: scale, x: (width - scale * (bounds[0][0] + bounds[1][0])) / 2,
+      y: (height - scale * (bounds[0][1] + bounds[1][1])) / 2 - (zoom ? 10 : 0), zoom };
+    cancelAnimationFrame(animation);
+    const start = transform || target, started = performance.now();
+    const motion = animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function frame(now) {
+      const progress = motion ? Math.min(1, (now - started) / 500) : 1, eased = 1 - (1 - progress) ** 3;
+      transform = { x: start.x + (target.x - start.x) * eased, y: start.y + (target.y - start.y) * eased,
+        k: start.k + (target.k - start.k) * eased, zoom };
+      draw(transform, width, height);
+      if (progress < 1) animation = requestAnimationFrame(frame);
+    }
+    animation = requestAnimationFrame(frame);
+    $('.at-minimap').hidden = !zoom;
+    $('.at-zoom-label').textContent = zoom ? `${boroughNames[current.borough]} · geographic focus`
+      : current.category ? 'Category across the city' : 'New York City · five boroughs';
+  }
+  new ResizeObserver(() => renderMap()).observe(stage);
+
+  return { update(options) {
+    const animate = current && (current.borough !== options.borough || current.category !== options.category);
+    current = options;
+    const { run, borough, category, dateLabel, issuedLabel, referenceLabel, referenceValue, comparisonNote } = options;
+    const selectedCategory = categories.find(item => item.key === category), name = selectedCategory?.name || 'All requests';
+    const total = measure(run, borough, category), city = measure(run, '', category), scope = measure(run, borough);
+    root.style.setProperty('--at-measure', selectedCategory ? `var(--at-${selectedCategory.color})` : 'var(--at-blue)');
+    $('.at-date-label').textContent = dateLabel;$('.at-issued').textContent = issuedLabel;
+    $('.at-type-select').value = category;$('.at-city-count').textContent = number(city);
+    $('.at-place').textContent = boroughNames[borough];$('.at-measure-name').textContent = name;$('.at-total').textContent = number(total);
+    $('.at-active-filter').textContent = selectedCategory ? `${name} · compare across NYC` : 'All categories';
+    $('.at-all').hidden = !category;$('.at-back').hidden = !borough;
+    if (city == null || total == null) $('.at-share').textContent = 'Complete forecast counts are unavailable for this selection.';
+    else if (!city) $('.at-share').textContent = 'No requests forecast in this category.';
+    else if (borough) $('.at-share').textContent = `${percent(total / city)} of NYC’s ${number(city)} forecast requests${category ? ' in this category' : ''}`;
+    else {
+      const ranked = features.map(feature => ({ name: feature.name, value: measure(run, feature.key, category) })).sort((a, b) => b.value - a.value);
+      const leaders = ranked.filter(item => item.value === ranked[0].value);
+      $('.at-share').textContent = !ranked[0].value ? `All ${number(city)} requests have an unknown borough.`
+        : leaders.length > 1 ? `${leaders.length} boroughs share the highest count · ${number(ranked[0].value)} each`
+          : `${ranked[0].name} leads · ${number(ranked[0].value)} requests (${percent(ranked[0].value / city)})`;
+    }
+    for (const item of categories) {
+      const button = categoryNodes.get(item.key), value = measure(run, borough, item.key), active = category === item.key;
+      button.querySelector('.at-cat-value').textContent = number(value);
+      button.querySelector('.at-fill').style.width = `${scope && value != null ? value / scope * 100 : 0}%`;
+      button.classList.toggle('is-active', active);button.setAttribute('aria-pressed', String(active));
+      button.setAttribute('aria-label', `${item.name}: ${number(value)} forecast requests. Select category.`);
+    }
+    for (const feature of features) {
+      const { outline, label, mini } = nodes.get(feature.key), active = feature.key === borough, value = measure(run, feature.key, category);
+      outline.classList.toggle('is-active', active);mini.classList.toggle('is-active', active);label.classList.toggle('is-active', active);
+      label.querySelector('span').textContent = feature.name;label.querySelector('strong').textContent = number(value);
+      label.setAttribute('aria-label', `Select ${feature.name}, ${value == null ? 'unavailable' : number(value)} forecast ${name.toLowerCase()}`);
+    }
+    $('.at-category-note').textContent = selectedCategory && total != null && scope
+      ? `${name}: ${percent(total / scope)} of ${boroughNames[borough]}'s forecast.` : 'Select a category to compare boroughs on the map.';
+    const unknown = measure(run, 'UNKNOWN', category);
+    $('.at-unknown').textContent = unknown == null ? 'Unknown-borough counts unavailable · outside the map'
+      : `${number(unknown)} forecast requests without a borough · outside the map`;
+    $('.at-reference-label').textContent = referenceLabel;
+    $('.at-reference-value').textContent = number(referenceValue);
+    $('.at-reference-note').textContent = comparisonNote;
+    map.setAttribute('aria-label', `${name} forecast for ${dateLabel}, five NYC boroughs. ${boroughNames[borough]} selected.`);
+    renderMap(animate);
+  } };
+}

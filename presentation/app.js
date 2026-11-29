@@ -1,12 +1,12 @@
 import { aggregateRows, difference, findComparisons, historicalDates, scopeRows, selectPublication } from './outlook.mjs';
+import { boroughNames, categories as mapCategories, completeRows, measure } from './map-model.mjs';
+import { mountForecastMap } from './forecast-map.mjs';
 
 const root = document.getElementById('forecast-app');
 const $ = selector => root.querySelector(selector);
-const boroughNames = { '': 'New York City', BRONX: 'Bronx', BROOKLYN: 'Brooklyn', MANHATTAN: 'Manhattan',
-  QUEENS: 'Queens', 'STATEN ISLAND': 'Staten Island', UNKNOWN: 'Unknown borough' };
 const categoryNames = { OTHER: 'Other requests', 'Illegal Parking': 'Illegal parking', 'Blocked Driveway': 'Blocked driveway',
   'Noise - Residential': 'Residential noise', 'Noise - Street/Sidewalk': 'Street / sidewalk noise', 'Noise - Commercial': 'Commercial noise' };
-const state = { mode: 'tomorrow', borough: '', date: null, version: null };
+const state = { mode: 'tomorrow', borough: '', category: '', date: null, version: null };
 try {
   const saved = localStorage.getItem('nyc311.borough');
   if (Object.hasOwn(boroughNames, saved)) state.borough = saved;
@@ -36,6 +36,20 @@ const make = (tag, text, cls) => {
   if (cls) node.className = cls;
   return node;
 };
+function chooseBorough(borough) {
+  if (!Object.hasOwn(boroughNames, borough)) return;
+  state.borough = borough;
+  try { localStorage.setItem('nyc311.borough', borough); } catch { /* Optional preference. */ }
+  loadView();
+}
+const forecastMap = mountForecastMap($('#forecast-map'), {
+  onBorough: chooseBorough,
+  onCategory: category => {
+    if (category && !mapCategories.some(item => item.key === category)) return;
+    state.category = category;
+    loadView();
+  },
+});
 
 function deltaLabel(diff) {
   if (!diff) return 'No checked comparison';
@@ -120,17 +134,22 @@ function renderTable(table, headings, rows, numeric = [1, 2]) {
 
 function render(run, comparisons = [], comparisonState = 'ready') {
   const future = state.mode === 'tomorrow';
+  const filterRows = rows => rows.filter(row => !future || !state.category || row.complaint_type_group === state.category);
   const target = run.target_date;
-  const groups = scopeRows(run, state.borough);
+  const groups = filterRows(scopeRows(run, state.borough));
   const totals = aggregateRows(groups);
+  if (future) totals.forecast = measure(run, state.borough, state.category);
   const reference = comparisons[0];
-  const referenceRows = reference ? scopeRows(reference, state.borough) : null;
+  const referenceRows = reference ? filterRows(scopeRows(reference, state.borough)) : null;
   const referenceTotals = referenceRows ? aggregateRows(referenceRows) : null;
+  if (future && referenceTotals) referenceTotals.observed = measure(reference, state.borough, state.category, 'observed_count');
   const referenceDate = reference?.target_date;
   const oneWeek = referenceDate && dateObject(target) - dateObject(referenceDate) === 7 * 86400000;
   const referencePrefix = comparisonState === 'partial' ? 'Available checked' : oneWeek ? 'Last' : 'Previous checked';
   const referenceLabel = referenceDate ? `${referencePrefix} ${weekName(target)} · ${dateLabel(referenceDate)}` : `Previous checked ${weekName(target)}`;
   $('.outlook-view').hidden = false;
+  $('.outlook-classic').hidden = future;
+  $('#forecast-map').hidden = !future;
   $('.outlook-period').textContent = future ? 'TOMORROW' : target === calendar.today ? 'TODAY’S FORECAST' : 'PAST FORECAST';
   $('.outlook-date-label').textContent = dateLabel(target);
   $('.outlook-total').textContent = number(totals.forecast);
@@ -151,6 +170,10 @@ function render(run, comparisons = [], comparisonState = 'ready') {
     : totals.status === 'admitted' ? 'Forecast and observed counts below refer to the same day.'
       : totals.status === 'provisional' ? 'Provisional observations — these counts may still increase.'
         : 'Forecast available. Observed counts will appear when source data arrives.';
+  if (future) forecastMap.update({ run, borough: state.borough, category: state.category,
+    dateLabel: dateLabel(target), issuedLabel: $('.outlook-issued').textContent, referenceLabel,
+    referenceValue: reference ? measure(reference, state.borough, state.category, 'observed_count') : null,
+    comparisonNote: $('.outlook-context-note').textContent });
 
   const categories = [...new Set(groups.map(g => g.complaint_type_group))].map(key => ({
     key, ...aggregateRows(groups.filter(g => g.complaint_type_group === key)),
@@ -166,10 +189,10 @@ function render(run, comparisons = [], comparisonState = 'ready') {
   }));
 
   $('.outlook-context-details').hidden = !future;
-  $('.outlook-weekday-title').textContent = `Same weekday history · ${comparisons.length} checked ${weekName(target)}${comparisons.length === 1 ? '' : 's'}`;
+  $('.outlook-weekday-title').textContent = `Same weekday history · ${comparisons.length} checked ${weekName(target)}${comparisons.length === 1 ? '' : 's'}${future && state.category ? ` · ${categoryNames[state.category]}` : ''}`;
   const history = [...comparisons].reverse().map(previous => {
     const row = make('div', null, 'outlook-weekday-row');
-    row.append(make('span', `${dateLabel(previous.target_date)} · observed`), make('strong', number(aggregateRows(scopeRows(previous, state.borough)).observed)));
+    row.append(make('span', `${dateLabel(previous.target_date)} · observed`), make('strong', number(measure(previous, state.borough, future ? state.category : '', 'observed_count'))));
     return row;
   });
   const forecastRow = make('div', null, 'outlook-weekday-row');
@@ -182,8 +205,8 @@ function render(run, comparisons = [], comparisonState = 'ready') {
   const full = $('.outlook-full-results');
   if (full.dataset.date !== target) { full.open = false;full.dataset.date = target; }
   $('.outlook-full-title').textContent = `Full results · ${dateLabel(target)} · all boroughs`;
-  $('.outlook-full-note').textContent = `Forecast and observed counts for ${dateLabel(target)} · ${run.forecasts.length} borough/category rows.`;
-  const ordered = [...run.forecasts].sort((a, b) => a.borough.localeCompare(b.borough) || a.complaint_type_group.localeCompare(b.complaint_type_group));
+  const ordered = completeRows(run).sort((a, b) => a.borough.localeCompare(b.borough) || a.complaint_type_group.localeCompare(b.complaint_type_group));
+  $('.outlook-full-note').textContent = `Forecast and observed counts for ${dateLabel(target)} · ${ordered.length} borough/category rows.${ordered.some(row => row.y_pred == null) ? ' Some forecast counts are missing or invalid and are shown as unavailable.' : ''}`;
   renderTable($('.outlook-full-table'), ['Borough', 'Category', 'Forecast requests', 'Observed requests', 'Data status'], ordered.map(group => [
     group.borough, group.complaint_type_group, number(group.y_pred), number(group.observed_count),
     group.label_status === 'admitted' ? 'Admitted for evaluation' : group.label_status === 'provisional' ? 'Provisional' : 'Awaiting data',
@@ -210,7 +233,7 @@ function render(run, comparisons = [], comparisonState = 'ready') {
     item.borough, item.complaint_type_group, number(item.counts?.n), number(item.counts?.zero_days), decimal(item.stability?.recent_mean), decimal(item.stability?.mean_shift),
   ]), [2, 3, 4, 5]);
   $('.outlook-diagnostic-table').replaceChildren(diagnosticTable);
-  $('.outlook-announcement').textContent = `${future ? 'Tomorrow' : 'History'}, ${dateLabel(target)}, ${boroughNames[state.borough]}, ${number(totals.forecast)} forecast requests.`;
+  $('.outlook-announcement').textContent = `${future ? 'Tomorrow' : 'History'}, ${dateLabel(target)}, ${boroughNames[state.borough]}${future && state.category ? `, ${categoryNames[state.category]}` : ''}, ${number(totals.forecast)} forecast requests.`;
 }
 
 async function loadView() {
@@ -238,7 +261,7 @@ async function loadView() {
     statusMessage('');
     if (needsHistory) {
       try {
-        const comparisons = await findComparisons(calendar, run, state.borough, loadRun, request.signal);
+        const comparisons = await findComparisons(calendar, run, state.borough, loadRun, request.signal, state.category);
         if (!request.signal.aborted) {
           render(run, comparisons.runs, comparisons.incomplete ? comparisons.runs.length ? 'partial' : 'error' : 'ready');
           if (comparisons.incomplete) statusMessage('Forecast loaded. Some historical dates could not be refreshed.', true, true);
@@ -290,11 +313,7 @@ async function refreshCalendar() {
 root.querySelectorAll('[data-mode]').forEach(button => button.onclick = () => {
   state.mode = button.dataset.mode;state.version = null;loadView();
 });
-$('.outlook-borough').onchange = event => {
-  state.borough = event.target.value;
-  try { localStorage.setItem('nyc311.borough', state.borough); } catch { /* Optional preference. */ }
-  loadView();
-};
+$('.outlook-borough').onchange = event => chooseBorough(event.target.value);
 $('.outlook-date').onchange = event => { state.date = event.target.value;state.version = null;loadView(); };
 for (const [selector, step] of [['.outlook-prev', 1], ['.outlook-next', -1]]) $(selector).onclick = () => {
   const dates = historicalDates(calendar), date = dates[dates.indexOf(state.date) + step];
