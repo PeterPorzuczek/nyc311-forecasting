@@ -82,6 +82,7 @@
 #forecast-app .outlook-footer a{color:var(--outlook-brand);text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 #forecast-app .outlook-footer a:focus-visible{outline:2px solid var(--outlook-brand);outline-offset:4px;border-radius:3px}
 #forecast-app .outlook-source-note{margin-top:9px;font-size:12px}
+#forecast-app .outlook-publication-schedule{margin-top:12px}
 #forecast-app .outlook-source-provider{margin-bottom:5px}
 #forecast-app .outlook-footer code{font-size:11px;overflow-wrap:anywhere}
 #forecast-app .outlook-source-links{list-style:none;margin:8px 0 0;padding:0}
