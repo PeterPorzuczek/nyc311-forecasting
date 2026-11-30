@@ -48,7 +48,7 @@ test('short history and failed candidates do not display fabricated scores',()=>
  selected.model_audit.holdout={status:'not_applicable',mae:null};
  const view=modelDetails(selected);
  assert.match(view.reason,/history/i);
- assert.equal(view.candidates.find(c=>c.id==='seasonal_naive').score,'—');
+ assert.equal(view.candidates.find(c=>c.id==='seasonal_naive').score,'N/A');
  assert.equal(view.candidates.find(c=>c.id==='seasonal_naive').outcome,'Selected · validation skipped');
  assert.equal(view.candidates.find(c=>c.id==='catboost_mae').outcome,'Validation failed');
  assert.match(view.holdout,/not performed/i);
