@@ -3,11 +3,11 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from pipeline.common import QualityError, utcnow
-from pipeline.ingestion import Ingestor
-from pipeline.refresh import verify_forecast
+from nyc311.core.common import QualityError, utcnow
+from nyc311.ingestion.service import Ingestor
+from nyc311.workflow import verify_forecast
 from tests.fixtures import FixtureAPI
-from transform.dataset_builder import DatasetBuilder
+from nyc311.preparation.dataset_builder import DatasetBuilder
 
 
 @pytest.fixture

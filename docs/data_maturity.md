@@ -70,7 +70,7 @@ The snapshot retains up to `max_training_days` of history ending on the last
 admitted day, plus the provisional observation tail. Showing yesterday therefore
 does not displace an admitted training day or shorten model validation history.
 
-Same-day source updates require a new run with `main_refresh.py fetch --force-refresh`,
+Same-day source updates require a new run with `main.py fetch --force-refresh`,
 followed by transformation and evaluation. An ordinary repeated fetch can still be
 a same-day cache hit. Scheduled ingestion continues to reread overlap on later days.
 When upgrading after an old D-2 daily ingestion has already completed, use a new

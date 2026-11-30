@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRoute, routePath } from '../presentation/routes.mjs';
+import { parseRoute, routePath } from '../nyc311/frontend/routes.mjs';
 
 test('rolling Tomorrow and fixed-date links stay distinct and retain explicit view state', () => {
   assert.deepEqual(parseRoute('/tomorrow', ''), {mode:'tomorrow',date:null,borough:'',category:'',version:null,rootEntry:false});

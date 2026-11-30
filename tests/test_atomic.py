@@ -1,6 +1,6 @@
 import pytest
 
-from pipeline import atomic
+from nyc311.core import atomic
 
 
 def test_transient_windows_lock_preserves_original_until_atomic_replace(tmp_path, monkeypatch):

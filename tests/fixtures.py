@@ -4,7 +4,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from pipeline.common import instant
+from nyc311.core.common import instant
 
 
 class FixtureAPI:
@@ -18,7 +18,7 @@ class FixtureAPI:
 
     def day_bounds(self, value):
         from datetime import timedelta
-        from pipeline.common import day
+        from nyc311.core.common import day
         return value + "T00:00:00", (day(value) + timedelta(days=1)).isoformat() + "T00:00:00"
 
     def page(self, stream, lower, upper, cursor=None, include_system=True):

@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from presentation import app
+from nyc311.frontend import app
 
 
 def publication(run_id, target, issued, **extra):

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { modelDetails } from '../presentation/model-details.mjs';
+import { modelDetails } from '../nyc311/frontend/model-details.mjs';
 
 const run = {run_id:'forecast-new', selected_model:'weekday_mean4', selection_run_id:'selection-old',
  selection:{selected_model:'weekday_mean4', selection_reason:'lowest_selection_MAE', baseline:'weekday_mean4', baseline_mae:10,

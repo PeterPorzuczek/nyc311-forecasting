@@ -2,8 +2,8 @@ from datetime import timedelta
 
 import pytest
 
-from pipeline.common import digest, utcnow
-from pipeline.evaluation import evaluate
+from nyc311.core.common import digest, utcnow
+from nyc311.modeling.evaluation import evaluate
 
 
 @pytest.mark.integration
@@ -27,7 +27,7 @@ def test_revised_label_creates_evaluation_not_forecast_mutation(mongo):
 
 @pytest.mark.integration
 def test_provisional_revision_replaces_display_without_scoring_or_changing_forecast(mongo):
-    from presentation.app import get_results
+    from nyc311.frontend.app import get_results
     db = mongo.db
     forecast = {"_id": "forecast", "forecast_run_id": "run", "target_date": "2026-11-23", "borough": "QUEENS",
                 "complaint_type_group": "OTHER", "y_pred": 12654}

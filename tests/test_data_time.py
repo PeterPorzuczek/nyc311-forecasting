@@ -1,13 +1,13 @@
 import pandas as pd
 import pytest
 
-from pipeline.common import (ModelingError, QualityError, ensure_future, horizons,
+from nyc311.core.common import (ModelingError, QualityError, ensure_future, horizons,
                              instant, local_created_date)
-from pipeline.ingestion import Ingestor
+from nyc311.ingestion.service import Ingestor
 from tests.fixtures import FixtureAPI
 from tests.test_api import row
-from transform.dataset_builder import DatasetBuilder
-from transform.feature_engineer import FeatureEngineer
+from nyc311.preparation.dataset_builder import DatasetBuilder
+from nyc311.preparation.feature_engineer import FeatureEngineer
 
 
 def panel_fixture(config, n=45):

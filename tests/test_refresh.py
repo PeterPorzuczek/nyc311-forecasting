@@ -2,9 +2,9 @@ from datetime import timedelta
 
 import pytest
 
-from pipeline.common import utcnow
-from pipeline.ingestion import Ingestor
-from pipeline.refresh import current_snapshot, fetch_current
+from nyc311.core.common import utcnow
+from nyc311.ingestion.service import Ingestor
+from nyc311.workflow import current_snapshot, fetch_current
 from tests.fixtures import FixtureAPI
 
 
@@ -52,7 +52,7 @@ def test_trailing_provisional_day_uses_last_admitted_cutoff(mongo, config):
 @pytest.mark.integration
 def test_forced_refresh_requires_new_identity_and_bypasses_snapshot(mongo, config, monkeypatch):
     from zoneinfo import ZoneInfo
-    from pipeline.common import ConfigError
+    from nyc311.core.common import ConfigError
     now = utcnow()
     end = now.astimezone(ZoneInfo(config.business_timezone)).date() - timedelta(days=config.source_completed_lag_days)
     start = end - timedelta(days=1)
@@ -86,8 +86,8 @@ def test_missing_coverage_or_failed_ingestion_cannot_skip(mongo, config):
 @pytest.mark.integration
 def test_model_rejects_another_snapshot_before_creating_a_run(mongo, config):
     from zoneinfo import ZoneInfo
-    from pipeline.common import QualityError
-    from pipeline.refresh import refresh_model
+    from nyc311.core.common import QualityError
+    from nyc311.workflow import refresh_model
     end = utcnow().astimezone(ZoneInfo(config.business_timezone)).date() - timedelta(days=config.source_completed_lag_days)
     start = end - timedelta(days=1)
     Ingestor(mongo, config, FixtureAPI([], config.page_size)).run(

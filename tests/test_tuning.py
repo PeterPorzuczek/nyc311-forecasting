@@ -6,12 +6,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from models.count_model import GlobalCountModel
-from models.tuning import score_frame
-from models.validation import candidate_names, make_model, validate_candidate
-from pipeline.common import ModelingError, digest
+from nyc311.modeling.count_model import GlobalCountModel
+from nyc311.modeling.tuning import score_frame
+from nyc311.modeling.validation import candidate_names, make_model, validate_candidate
+from nyc311.core.common import ModelingError, digest
 from tests.test_data_time import panel_fixture
-from transform.feature_engineer import CATEGORICAL, FeatureEngineer
+from nyc311.preparation.feature_engineer import CATEGORICAL, FeatureEngineer
 
 
 def test_legacy_config_hash_unchanged(config):

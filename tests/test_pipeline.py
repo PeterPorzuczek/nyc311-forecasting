@@ -1,20 +1,57 @@
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
+import time
 from dataclasses import asdict
 from datetime import timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
+from urllib.error import URLError
+from urllib.request import urlopen
 
 import pytest
 
-from pipeline.common import ConfigError, QualityError, ROOT, utcnow
-from pipeline.ingestion import Ingestor
+from nyc311.core.common import ConfigError, QualityError, ROOT, utcnow
+from nyc311.ingestion.service import Ingestor
 from tests.conftest import safe_test_database
 from tests.fixtures import FixtureAPI, FixtureServer
 from tests.test_api import row
+
+
+def check_frontend(settings, env):
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    command = [sys.executable, str(ROOT / "main.py"), "front", "--config", str(settings), "--port", str(port)]
+    with subprocess.Popen(command, cwd=settings.parent, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) as process:
+        try:
+            url = f"http://127.0.0.1:{port}"
+            ready = False
+            for _ in range(100):
+                if process.poll() is not None:
+                    pytest.fail(process.stderr.read().decode())
+                try:
+                    with urlopen(url + "/health", timeout=1) as response:
+                        ready = response.read() == b"ok"
+                    if ready:
+                        break
+                except URLError:
+                    time.sleep(.1)
+            assert ready, "Frontend did not become healthy"
+            with urlopen(url + "/api/prediction-results?run_id=smoke", timeout=10) as response:
+                results = json.load(response)
+            assert results[0]["run_id"] == "smoke"
+            assert all(type(row["y_pred"]) is int for row in results[0]["forecasts"])
+            for path, content_type in [("/tomorrow", "text/html"), ("/app.js", "text/javascript"), ("/styles.css", "text/css")]:
+                with urlopen(url + path, timeout=5) as response:
+                    assert response.status == 200 and response.headers["Content-Type"].startswith(content_type)
+                    assert len(response.read()) > 100
+        finally:
+            process.terminate()
+            process.wait(timeout=15)
 
 
 def test_test_database_guard(monkeypatch):
@@ -30,13 +67,13 @@ def test_cli_dates_mongo_failure_dry_run(tmp_path):
     env = {**os.environ, "MONGO_URI": "mongodb://127.0.0.1:1", "RUN_ARTIFACT_DIR": str(tmp_path / "runs")}
     config = tmp_path / "settings.json"
     config.write_text(json.dumps({"mongo_timeout_ms": 100}), encoding="utf-8")
-    for script, args, expected in [
-        ("main_fetch_period.py", ["--start-date", "bad"], 2),
-        ("main_fetch_period.py", ["--start-date", "2026-11-02", "--end-date", "2026-11-01"], 2),
-        ("main_fetch.py", [], 3),
-        ("main_fetch.py", ["--dry-run"], 0),
+    for task, args, expected in [
+        ("seed", ["--start-date", "bad"], 2),
+        ("seed", ["--start-date", "2026-11-02", "--end-date", "2026-11-01"], 2),
+        ("daily", [], 3),
+        ("daily", ["--dry-run"], 0),
     ]:
-        completed = subprocess.run([sys.executable, str(ROOT / script), "--run-id", "cli-test", "--config", str(config), *args],
+        completed = subprocess.run([sys.executable, str(ROOT / "main.py"), task, "--run-id", "cli-test", "--config", str(config), *args],
                                    env=env, capture_output=True, text=True)
         assert completed.returncode == expected, completed.stdout + completed.stderr
 
@@ -107,9 +144,9 @@ def test_full_native_cli_smoke(mongo, config, tmp_path):
         common = ["--run-id", "smoke", "--config", str(settings)]
         manifests = [tmp_path / f"{x}.json" for x in ("ingestion", "dataset", "prediction")]
         commands = [
-            ["main_fetch_period.py", *common, "--start-date", str(start), "--end-date", str(end), "--output-manifest", str(manifests[0])],
-            ["main_transform.py", *common, "--input-manifest", str(manifests[0]), "--output-manifest", str(manifests[1])],
-            ["main_prediction.py", *common, "--input-manifest", str(manifests[1]), "--training-policy", "train", "--output-manifest", str(manifests[2])],
+            ["main.py", "seed", *common, "--start-date", str(start), "--end-date", str(end), "--output-manifest", str(manifests[0])],
+            ["main.py", "prepare", *common, "--input-manifest", str(manifests[0]), "--output-manifest", str(manifests[1])],
+            ["main.py", "predict", *common, "--input-manifest", str(manifests[1]), "--training-policy", "train", "--output-manifest", str(manifests[2])],
         ]
         logs = []
         for command in commands:
@@ -126,7 +163,7 @@ def test_full_native_cli_smoke(mongo, config, tmp_path):
         assert mongo.db.diagnostics.count_documents({"run_id": "smoke"}) == len(config.groups)
         snapshot_id = json.loads(manifests[0].read_text())["snapshot_id"]
         verification = tmp_path / "verification.json"
-        result = subprocess.run([sys.executable, "main_refresh.py", "verify", "--config", str(settings),
+        result = subprocess.run([sys.executable, "main.py", "verify", "--config", str(settings),
             "--snapshot-id", snapshot_id, "--forecast-run-id", "smoke", "--output", str(verification)],
             cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
         assert result.returncode == 0, result.stdout + result.stderr
@@ -147,9 +184,11 @@ def test_full_native_cli_smoke(mongo, config, tmp_path):
         model = mongo.db.models.find_one({"status": "completed"})
         assert Path(model["artifact"]["path"]).is_file()
         assert (Path(os.environ["RUN_ARTIFACT_DIR"]) / "smoke" / "prediction_manifest.json").is_file()
-        result = subprocess.run([sys.executable, "main_evaluate.py", "--forecast-run-id", "smoke", "--config", str(settings)],
+        result = subprocess.run([sys.executable, "main.py", "evaluate", "--forecast-run-id", "smoke", "--config", str(settings)],
                                 cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
         assert result.returncode == 0 and '"evaluated":0' in result.stdout
+
+        check_frontend(settings, env)
 
         artifact = ROOT / "artifacts" / "smoke-execution.json"
         artifact.parent.mkdir(exist_ok=True)

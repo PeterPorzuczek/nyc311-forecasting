@@ -16,7 +16,7 @@ instead of depending on a permanent experimental branch.
 Create the environment with Python 3.12 and scripts/bootstrap.py --test. Then run:
 
 ```sh
-python -m scripts.research_example --output ../example-result
+python main.py example --output ../example-result
 ```
 
 The [synthetic fixture](../examples/service_requests/README.md) requires no API
@@ -52,15 +52,15 @@ See [the cross repository instructions](https://github.com/PeterPorzuczek/nyc311
 | Publication | Finite nonnegative values become integer group counts before totals | Continuous targets need a different output contract |
 | Viewer | Borough geography and NYC request categories | Replace maps, labels and result interpretation |
 
-The new transform/event_panel.py adapter accepts explicit complete dates. It
+The new nyc311/preparation/event_panel.py adapter accepts explicit complete dates. It
 deduplicates repeated identities only when their date and group agree. Conflicting
 identities fail. Events outside the declared dates or groups fail. A complete
 empty day becomes zero. An incomplete day keeps its observed count but has no
 training label. This adapter is an independent entry point for offline panels.
 It does not replace the production source revision journal or MongoDB snapshots.
 
-The model factory is models.validation.make_model. Selection policy is in
-models.selection.ModelSelector. A new candidate must be included in the candidate
+The model factory is nyc311.modeling.validation.make_model. Selection policy is in
+nyc311.modeling.selection.ModelSelector. A new candidate must be included in the candidate
 ordering and policy deliberately. This is a code extension point, not automatic
 plugin discovery. Never add a candidate after inspecting the final holdout and
 then describe that holdout as untouched. Production snapshots and model artifacts

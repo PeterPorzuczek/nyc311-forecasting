@@ -9,7 +9,7 @@ service for another source is a separate integration step described below.
 | Goal | Entry point | Required changes |
 | --- | --- | --- |
 | Inspect the workflow | Bundled synthetic example | Install the pinned Python environment |
-| Compare models on another event export | scripts.research_example with your CSV and coverage file | Map identities, timestamps, area labels and categories |
+| Compare models on another event export | nyc311.modeling.example with your CSV and coverage file | Map identities, timestamps, area labels and categories |
 | Operate another live source | Application stage CLIs and a separate ops deployment | Implement acquisition, revision and admission rules, then adapt presentation |
 
 The example and verification commands are optional tools on main. Jenkins does
@@ -82,7 +82,7 @@ Create the pinned environment using the setup instructions in the README. From
 the application checkout and an activated environment, run:
 
 ```sh
-python -m scripts.research_example --events ../my-event-data/events.csv --coverage ../my-event-data/coverage.json --output ../my-event-results
+python main.py example --events ../my-event-data/events.csv --coverage ../my-event-data/coverage.json --output ../my-event-results
 ```
 
 The output directory must not already exist. This command does not use .env,
@@ -108,7 +108,7 @@ date. Read this effective horizon before interpreting an error or forecast.
 The internal panel retains borough and complaint_type_group as compatibility
 column names. In this CSV experiment those columns hold your area and category
 labels. The features still use United States federal holidays. Another timezone
-does not change that holiday calendar. Adapt transform/feature_engineer.py when
+does not change that holiday calendar. Adapt nyc311/preparation/feature_engineer.py when
 those calendar assumptions do not fit your use case.
 
 The output contract assumes nonnegative event counts. Continuous targets,
@@ -123,13 +123,13 @@ Review these boundaries in order:
 
 | Boundary | Implementation to review | Required decision |
 | --- | --- | --- |
-| Acquisition | extract/nyc311_scraper.py | Pagination, ordering, retries and source update semantics |
-| Source identity | load/mongo_client.py | Unique identities, normalized fields and revision ordering |
-| Admission | pipeline/ingestion.py and pipeline/maturity.py | What proves a completed and sufficiently stable day |
-| Snapshot and panel | transform/dataset_builder.py | Group mapping, zero filling and retained source revisions |
-| Features and model | transform/feature_engineer.py and models/validation.py | Calendar, causal inputs and candidate registration |
-| Publication and evaluation | pipeline/prediction.py and pipeline/evaluation.py | Count contract, issue time, target date and later labels |
-| Presentation | presentation/ | Domain labels, geography and interpretation of diagnostics |
+| Acquisition | nyc311/ingestion/nyc311_scraper.py | Pagination, ordering, retries and source update semantics |
+| Source identity | nyc311/storage/mongo_client.py | Unique identities, normalized fields and revision ordering |
+| Admission | nyc311/ingestion/service.py and nyc311/ingestion/maturity.py | What proves a completed and sufficiently stable day |
+| Snapshot and panel | nyc311/preparation/dataset_builder.py | Group mapping, zero filling and retained source revisions |
+| Features and model | nyc311/preparation/feature_engineer.py and nyc311/modeling/validation.py | Calendar, causal inputs and candidate registration |
+| Publication and evaluation | nyc311/modeling/prediction.py and nyc311/modeling/evaluation.py | Count contract, issue time, target date and later labels |
+| Presentation | nyc311/frontend/ | Domain labels, geography and interpretation of diagnostics |
 
 Use a separate configuration, source identity, database and persistent artifact
 directory. Review category and feature version identifiers. An artifact from one

@@ -2,9 +2,9 @@ from datetime import date, timedelta
 
 import pytest
 
-from analytics.uncertainty import build_error_range
-from pipeline.category_labels import combine_label
-from presentation.accuracy import summarize_accuracy
+from nyc311.modeling.uncertainty import build_error_range
+from nyc311.core.category_labels import combine_label
+from nyc311.frontend.accuracy import summarize_accuracy
 
 
 def test_range_uses_aggregate_errors_not_sum_of_group_intervals():
@@ -22,7 +22,7 @@ def test_range_uses_aggregate_errors_not_sum_of_group_intervals():
 
 
 def test_public_range_projection_does_not_expose_arbitrary_metadata():
-    from presentation.model_audit import public_error_range
+    from nyc311.frontend.model_audit import public_error_range
     source = {'method': 'holdout_absolute_error_p80', 'days': 28, 'from': '2026-10-01', 'through': '2026-10-28',
               'horizon_days': 3, 'path': 'PRIVATE', 'scopes': [{'borough': '', 'category': '', 'radius': 20, 'path': 'PRIVATE'}]}
     result = public_error_range(source)
@@ -79,8 +79,8 @@ def test_accuracy_zero_denominator_and_other_mapping_change():
 
 @pytest.mark.integration
 def test_evaluation_and_accuracy_use_recombined_legacy_labels(mongo):
-    from pipeline.evaluation import evaluate
-    from presentation.accuracy import get_accuracy
+    from nyc311.modeling.evaluation import evaluate
+    from nyc311.frontend.accuracy import get_accuracy
     db = mongo.db
     db.prediction_results.insert_one({'_id': 'old', 'run_id': 'old', 'status': 'completed', 'purpose': 'production',
         'target_date': '2026-11-23', 'issued_at': '2026-11-22T12:00:00Z', 'category_keys': ['OTHER'], 'borough_keys': ['BRONX']})
@@ -104,7 +104,7 @@ def test_evaluation_and_accuracy_use_recombined_legacy_labels(mongo):
 @pytest.mark.integration
 def test_backfill_is_dry_by_default_idempotent_and_checks_provenance(mongo, tmp_path):
     import json
-    from scripts.backfill_error_range import backfill
+    from nyc311.modeling.backfill_error_range import backfill
     records = [dict(date=(date(2026, 10, 1) + timedelta(days=i)).isoformat(), borough='BRONX',
                     complaint_type_group='OTHER', y_pred=100, y_true=100 + i) for i in range(28)]
     folder = tmp_path / 'selection'

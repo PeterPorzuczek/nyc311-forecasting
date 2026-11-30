@@ -2,12 +2,12 @@ from datetime import timedelta
 
 import pytest
 
-from pipeline.common import utcnow
-from pipeline.ingestion import Ingestor
-from pipeline.maturity import assess_maturity, extend_profile
+from nyc311.core.common import utcnow
+from nyc311.ingestion.service import Ingestor
+from nyc311.ingestion.maturity import assess_maturity, extend_profile
 from tests.fixtures import FixtureAPI
 from tests.test_api import row
-from transform.dataset_builder import DatasetBuilder
+from nyc311.preparation.dataset_builder import DatasetBuilder
 
 
 def profile(count, hours=24):
@@ -75,7 +75,7 @@ def test_rapid_retry_cannot_advance_stability_reference(mongo, config, monkeypat
     config.maturity_read_separation_hours = 12
     config.maturity_hour_check_min_count = 10
     now = utcnow()
-    monkeypatch.setattr("pipeline.ingestion.utcnow", lambda: now)
+    monkeypatch.setattr("nyc311.ingestion.service.utcnow", lambda: now)
     api = FixtureAPI([row(str(h), f"2026-11-02T{h:02}:00:00") for h in range(16)], config.page_size)
     def reread(run_id):
         Ingestor(mongo, config, api).run(run_id, run_id, "backfill", "2026-11-02", "2026-11-02", purpose="backtest")

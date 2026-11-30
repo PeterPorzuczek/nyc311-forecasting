@@ -15,7 +15,7 @@ own evidence of completeness. A missing CSV row alone does not establish zero.
 Run from the application checkout using the pinned Python environment:
 
 ```sh
-python -m scripts.research_example --output ../example-result
+python main.py example --output ../example-result
 ```
 
 The output directory must not exist. The command reads local files only and does

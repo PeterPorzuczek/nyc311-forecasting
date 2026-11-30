@@ -2,8 +2,8 @@ import ast
 
 import pytest
 
-from pipeline.common import ROOT, ConfigError
-from pipeline.ingestion import Ingestor
+from nyc311.core.common import ROOT, ConfigError
+from nyc311.ingestion.service import Ingestor
 from tests.fixtures import FixtureAPI
 from tests.test_api import row
 
@@ -21,7 +21,7 @@ def test_runtime_contracts():
 @pytest.mark.integration
 def test_write_before_checkpoint_recovery(mongo, config, monkeypatch):
     api = FixtureAPI([row()], config.page_size)
-    from load.mongo_client import MongoLease
+    from nyc311.storage.mongo_client import MongoLease
     original = MongoLease.commit
     failed = False
 
@@ -45,7 +45,7 @@ def test_write_before_checkpoint_recovery(mongo, config, monkeypatch):
 @pytest.mark.integration
 def test_checkpoint_before_coverage_recovery(mongo, config, monkeypatch):
     api = FixtureAPI([], config.page_size)
-    from load.mongo_client import MongoLease
+    from nyc311.storage.mongo_client import MongoLease
     original = MongoLease.commit
     failed = False
 
@@ -66,7 +66,7 @@ def test_checkpoint_before_coverage_recovery(mongo, config, monkeypatch):
 
 @pytest.mark.integration
 def test_presentation_completed_only(mongo):
-    from presentation.app import get_results
+    from nyc311.frontend.app import get_results
     for i in range(4):
         mongo.db.prediction_results.insert_one({"_id": str(i), "run_id": str(i), "status": "running" if i == 0 else "completed", "issued_at": str(i)})
     assert len(get_results(mongo.db, limit=2)) == 2
@@ -76,7 +76,7 @@ def test_presentation_completed_only(mongo):
 
 @pytest.mark.integration
 def test_incomplete_ingestion_cannot_feed_transform(mongo, config):
-    from pipeline.manifests import input_manifest
+    from nyc311.core.manifests import input_manifest
     mongo.db.manifests.insert_one({"_id": "partial:ingestion", "stage": "ingestion", "status": "partial"})
     with pytest.raises(ConfigError, match="incomplete"):
         input_manifest(mongo, "partial:ingestion", "ingestion", "partial", config.hash)
@@ -84,8 +84,8 @@ def test_incomplete_ingestion_cannot_feed_transform(mongo, config):
 
 @pytest.mark.integration
 def test_dataset_bulk_recovers_after_partial_feature_publication(mongo, config, monkeypatch):
-    from load.mongo_client import MongoLease
-    from transform.dataset_builder import DatasetBuilder
+    from nyc311.storage.mongo_client import MongoLease
+    from nyc311.preparation.dataset_builder import DatasetBuilder
     config.write_batch_size = 3
     ingestion = Ingestor(mongo, config, FixtureAPI([], config.page_size)).run(
         "dataset-batch", "one", "backfill", "2026-11-01", "2026-11-03", purpose="backtest")

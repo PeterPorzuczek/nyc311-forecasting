@@ -2,13 +2,13 @@ import json
 import subprocess
 import sys
 
-from pipeline.common import ROOT
+from nyc311.core.common import ROOT
 
 
 def test_offline_example_produces_auditable_integer_forecasts(tmp_path):
     output = tmp_path / "research"
     result = subprocess.run(
-        [sys.executable, "-m", "scripts.research_example", "--output", str(output)],
+        [sys.executable, "main.py", "example", "--output", str(output)],
         cwd=ROOT, capture_output=True, text=True, timeout=120,
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -24,7 +24,7 @@ def test_offline_example_produces_auditable_integer_forecasts(tmp_path):
     assert all(isinstance(row["y_pred"], int) and row["y_pred"] >= 0 for row in report["forecasts"])
     assert len(report["forecasts"]) == 4
     again = subprocess.run(
-        [sys.executable, "-m", "scripts.research_example", "--output", str(output)],
+        [sys.executable, "main.py", "example", "--output", str(output)],
         cwd=ROOT, capture_output=True, text=True, timeout=15,
     )
     assert again.returncode != 0

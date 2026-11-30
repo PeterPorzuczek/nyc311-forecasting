@@ -17,14 +17,14 @@ Partial/duplicate/non-integer group coverage must remain unavailable; real zeros
 
 ### Task 1: Aggregation and local assets
 
-Files: presentation/map-model.mjs, presentation/boroughs.mjs, presentation/app.py, tests/test_map_model.mjs, tests/test_forecast_calendar.py.
+Files: nyc311/frontend/map-model.mjs, nyc311/frontend/boroughs.mjs, nyc311/frontend/app.py, tests/test_map_model.mjs, tests/test_forecast_calendar.py.
 Interface: measure(run, borough='', category='', field='y_pred') -> nonnegative integer or null; categories and boroughNames exports. Geometry module exports features with key/name/path/center/bounds.
 - [x] Add literal aggregate tests for city/borough/category, UNKNOWN, zero, missing/duplicate/invalid rows and admitted-only observations. Add HTTP checks for new assets. Run tests and observe missing behavior.
 - [x] Implement aggregation; bundle verified projected DCP paths with source documentation and extend asset allowlist. Run Node and targeted pytest; expect pass.
 
 ### Task 2: Live map UI
 
-Files: presentation/forecast-map.mjs, presentation/map.css, presentation/index.html, presentation/app.js, tests/check_outlook_browser.cjs, README.md.
+Files: nyc311/frontend/forecast-map.mjs, nyc311/frontend/map.css, nyc311/frontend/index.html, nyc311/frontend/app.js, tests/check_outlook_browser.cjs, README.md.
 Interface: mountForecastMap(root,{onBorough,onCategory}) -> {update({run,borough,category,dateLabel,issuedLabel,referenceLabel,referenceValue,comparisonNote})}. App owns async lifecycle and selection; map owns vector rendering only.
 - [x] Extend browser checks to require visible live map totals and all five filtered labels, exact city/selected counts, synchronized controls, History return, collapsed 36 rows, keyboard, mobile/legend non-overlap and midnight failure. Observe failure before UI implementation.
 - [x] Port the approved layout without fixed data/dates or host-only APIs. Keep the old summary/category table in History; Tomorrow uses map/profile. Filter weekday history consistently. Run browser checks at 320–1280px and inspect mobile/desktop.

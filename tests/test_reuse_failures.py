@@ -2,13 +2,13 @@ from pathlib import Path
 
 import pytest
 
-from extract.nyc311_scraper import APIError
-from pipeline.common import ModelingError, dates
-from pipeline.ingestion import Ingestor
-from pipeline.prediction import Predictor, load_model
+from nyc311.ingestion.nyc311_scraper import APIError
+from nyc311.core.common import ModelingError, dates
+from nyc311.ingestion.service import Ingestor
+from nyc311.modeling.prediction import Predictor, load_model
 from tests.fixtures import FixtureAPI
 from tests.test_api import row
-from transform.dataset_builder import DatasetBuilder
+from nyc311.preparation.dataset_builder import DatasetBuilder
 
 pytestmark = pytest.mark.integration
 
@@ -47,7 +47,7 @@ def test_reporting_failure_preserves_primary_exception(mongo, config, monkeypatc
 
 def test_server_clock_blocks_late_atomic_publication(mongo):
     from datetime import timedelta
-    from pipeline.common import utcnow
+    from nyc311.core.common import utcnow
     with mongo.lease("prediction:test") as lease:
         lease.commit("prediction_results", "test", {"status": "running"})
         with pytest.raises(ModelingError, match="server rejected"):
@@ -71,8 +71,8 @@ def test_snapshot_committed_report_retry_never_refetches(mongo, config):
 
 def test_update_checkpoint_repairs_watermark_after_crash(mongo, config, monkeypatch):
     from datetime import timedelta
-    from pipeline.common import utcnow
-    from load.mongo_client import MongoLease
+    from nyc311.core.common import utcnow
+    from nyc311.storage.mongo_client import MongoLease
     config.update_mode = "enabled"
     api = FixtureAPI([{**row(), ":updated_at": (utcnow() - timedelta(seconds=1)).isoformat()}], config.page_size, updates=True)
     Ingestor(mongo, config, api).run("seed", "seed", "backfill", "2026-11-01", "2026-11-01", purpose="backtest")

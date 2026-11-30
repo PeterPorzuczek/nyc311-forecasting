@@ -5,8 +5,8 @@ from uuid import uuid4
 import pytest
 from pymongo.errors import PyMongoError
 
-from load.mongo_client import MongoDBHandler
-from pipeline.common import Config
+from nyc311.storage.mongo_client import MongoDBHandler
+from nyc311.core.common import Config
 
 
 def safe_test_database(name):

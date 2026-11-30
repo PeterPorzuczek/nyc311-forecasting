@@ -2,7 +2,7 @@ from datetime import timedelta
 
 import pytest
 
-from pipeline.common import LeaseLost, utcnow
+from nyc311.core.common import LeaseLost, utcnow
 from tests.test_api import row
 
 pytestmark = pytest.mark.integration

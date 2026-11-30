@@ -6,8 +6,8 @@ MongoDB: `localhost:27017/nyc311_forecasting`. The database was cleared at the u
 explicit request before this historical import; ordinary script execution does not clear it.
 
 ```sh
-python scripts/run_local.py --run-id nyc311-catboost-6m-20261122 --start-date 2026-05-21 --end-date 2026-11-20
-python scripts/run_local.py --run-id nyc311-catboost-6m-20261122 --start-date 2026-05-21 --end-date 2026-11-20 --resume
+python main.py run --run-id nyc311-catboost-6m-20261122 --start-date 2026-05-21 --end-date 2026-11-20
+python main.py run --run-id nyc311-catboost-6m-20261122 --start-date 2026-05-21 --end-date 2026-11-20 --resume
 ```
 
 The script stops when a stage fails. Resuming preserves the checkpoint, time context

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { forecastHeading, errorBand, checkedError } from '../presentation/forecast-context.mjs';
-import { categoriesForRun, measure } from '../presentation/map-model.mjs';
+import { forecastHeading, errorBand, checkedError } from '../nyc311/frontend/forecast-context.mjs';
+import { categoriesForRun, measure } from '../nyc311/frontend/map-model.mjs';
 import { createRequire } from 'node:module';
 const runs = createRequire(import.meta.url)('./outlook_browser_fixture.cjs');
 

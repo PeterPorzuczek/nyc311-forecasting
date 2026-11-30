@@ -4,15 +4,15 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from analytics.diagnostics import metrics
-from models.baselines import SeasonalBaseline
-from models.count_model import GlobalCountModel
-from models.output import integer_counts
-from models.selection import ModelSelector
-from models.validation import candidate_names, date_folds, validate_candidate
-from pipeline.common import ModelingError
+from nyc311.modeling.diagnostics import metrics
+from nyc311.modeling.baselines import SeasonalBaseline
+from nyc311.modeling.count_model import GlobalCountModel
+from nyc311.modeling.output import integer_counts
+from nyc311.modeling.selection import ModelSelector
+from nyc311.modeling.validation import candidate_names, date_folds, validate_candidate
+from nyc311.core.common import ModelingError
 from tests.test_data_time import panel_fixture
-from transform.feature_engineer import FeatureEngineer, GROUP, calendar
+from nyc311.preparation.feature_engineer import FeatureEngineer, GROUP, calendar
 
 
 def test_whole_date_folds_and_holdout(config):

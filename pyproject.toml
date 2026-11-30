@@ -10,8 +10,3 @@ extend-exclude = [".venv"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F"]
-
-[tool.ruff.lint.per-file-ignores]
-"presentation/app.py" = ["E402"]
-"scripts/*_tuning.py" = ["E402"]
-"scripts/tune_count_model.py" = ["E402"]

@@ -3,7 +3,7 @@ import pytest
 
 
 def build(events, complete_dates):
-    from transform.event_panel import prepare_event_panel
+    from nyc311.preparation.event_panel import prepare_event_panel
     return prepare_event_panel(
         events, start_date="2026-01-01", end_date="2026-01-03",
         complete_dates=complete_dates, groups=[("TEAM_A", "Access"), ("TEAM_A", "OTHER")],

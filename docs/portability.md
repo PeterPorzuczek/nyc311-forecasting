@@ -1,7 +1,7 @@
 # Portable execution — November 23, 2026
 
 Environment setup and local pipeline execution use Python:
-`scripts/bootstrap.py` and `scripts/run_local.py`. The same code handles virtual
+`scripts/bootstrap.py` and `main.py run`. The same code handles virtual
 environment paths on POSIX and Windows. The repository contains no PowerShell scripts.
 The README shows POSIX commands and explains how to invoke Python on Windows.
 

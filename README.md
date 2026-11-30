@@ -53,6 +53,32 @@ at least 28 available historical days to construct count features.
 
 ## Setup and execution
 
+All application tasks start at `main.py`. See [the task and code map](docs/TASKS.md)
+for the responsibility boundaries, commands and migration from earlier entry points.
+
+```text
+main.py
+nyc311/
+    ingestion/       API reads, backfill, revisions and data admission
+    preparation/     Daily panels and model features
+    modeling/        Candidates, validation, prediction and evaluation
+    frontend/        HTTP server, pages, styles and browser code
+    storage/         MongoDB access, leases and journal
+    core/            Configuration, manifests and shared stage arguments
+    workflow.py      Scheduled fetch and model orchestration
+    local.py         Initial local pipeline orchestration
+    cli.py           Task selection
+config/
+examples/
+tests/
+docs/
+scripts/bootstrap.py
+```
+
+The scheduled tasks are `python main.py fetch`, `python main.py model` and
+`python main.py front`. `python main.py run` runs the initial import and forecasting
+sequence. Use `python main.py --help` or `python main.py TASK --help` for options.
+
 Python 3.12 and a locally accessible MongoDB instance are required. Python scripts
 support Linux, macOS and Windows. Dependencies are pinned in `requirements.lock`.
 The examples use a POSIX shell and an activated `.venv` environment.
@@ -70,9 +96,9 @@ On Windows, use `py -3.12 scripts/bootstrap.py --test`, then invoke application
 commands with `.venv/Scripts/python.exe`. PowerShell is not required.
 
 ```sh
-python main_healthcheck.py --write --probe-api
-python scripts/run_local.py --run-id nyc311-catboost-6m-20261122 --start-date 2026-05-21 --end-date 2026-11-20
-python scripts/run_local.py --run-id nyc311-catboost-6m-20261122 --start-date 2026-05-21 --end-date 2026-11-20 --resume
+python main.py healthcheck --write --probe-api
+python main.py run --run-id nyc311-catboost-6m-20261122 --start-date 2026-05-21 --end-date 2026-11-20
+python main.py run --run-id nyc311-catboost-6m-20261122 --start-date 2026-05-21 --end-date 2026-11-20 --resume
 ```
 
 These dates and the run ID identify an existing historical run. A new import needs
@@ -95,12 +121,12 @@ See [the November 23 data incident and correction](docs/data_maturity.md).
 Use the same configuration and run ID throughout a run:
 
 ```sh
-python main_fetch_period.py --config config/local_six_months.json --run-id RUN --start-date 2026-05-21 --end-date 2026-11-20
-python main_transform.py --config config/local_six_months.json --run-id RUN --input-manifest RUN:ingestion
-python main_prediction.py --config config/local_six_months.json --run-id RUN --input-manifest RUN:dataset --training-policy auto
-python main_evaluate.py --config config/local_six_months.json --forecast-run-id RUN
+python main.py seed --config config/local_six_months.json --run-id RUN --start-date 2026-05-21 --end-date 2026-11-20
+python main.py prepare --config config/local_six_months.json --run-id RUN --input-manifest RUN:ingestion
+python main.py predict --config config/local_six_months.json --run-id RUN --input-manifest RUN:dataset --training-policy auto
+python main.py evaluate --config config/local_six_months.json --forecast-run-id RUN
 
-python main_fetch.py --config config/local_six_months.json --run-id NEW_RUN
+python main.py daily --config config/local_six_months.json --run-id NEW_RUN
 ```
 
 Daily ingestion fills gaps, reads overlapping days and changes, and reconciles older
@@ -134,7 +160,7 @@ workspace cleanup.
 Start the read-only viewer:
 
 ```sh
-python presentation/app.py --config config/local_six_months.json --port 30130
+python main.py front --config config/local_six_months.json --port 30130
 ```
 
 [Open local results](http://127.0.0.1:30130/). Only completed forecasts are displayed.
@@ -168,16 +194,16 @@ Automation and deployment live exclusively in
 The application exposes scheduler-independent commands:
 
 ```sh
-python main_refresh.py fetch --config config/production.json
-python main_refresh.py model --config config/production.json
+python main.py fetch --config config/production.json
+python main.py model --config config/production.json
 ```
 
 To reread the source later the same day, use a new ingestion identity:
 
 ```sh
-python main_refresh.py fetch --config config/production.json --force-refresh --run-id SOURCE_REFRESH
-python main_transform.py --config config/production.json --run-id SOURCE_REFRESH --input-manifest SOURCE_REFRESH:ingestion
-python main_evaluate.py --config config/production.json
+python main.py fetch --config config/production.json --force-refresh --run-id SOURCE_REFRESH
+python main.py prepare --config config/production.json --run-id SOURCE_REFRESH --input-manifest SOURCE_REFRESH:ingestion
+python main.py evaluate --config config/production.json
 ```
 
 This creates new snapshot and label versions. Existing forecasts are never rewritten.
@@ -224,7 +250,7 @@ coverage; intervals must not be inferred from WAPE. See the discussion of foreca
 distributions and horizons in [Forecasting: Principles and Practice](https://otexts.com/fpp3/toolbox.html#distributional-forecasts-and-prediction-intervals).
 
 Existing models can be supplemented without changing their forecasts using
-`python -m scripts.backfill_error_range --model-id ID --run-root TRUSTED_RUN_DIRECTORY`.
+`python main.py backfill-error-range --model-id ID --run-root TRUSTED_RUN_DIRECTORY`.
 The command is a dry run unless `--apply` is supplied. It verifies the saved model's
 selection run, holdout dates and group coverage against its local JSON artifact and
 only adds missing range metadata. Missing artifacts leave the range unavailable.

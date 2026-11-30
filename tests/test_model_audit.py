@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from presentation.app import get_results
-from presentation.model_audit import period
+from nyc311.frontend.app import get_results
+from nyc311.frontend.model_audit import period
 
 
 def seed(mongo):

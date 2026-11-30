@@ -9,6 +9,7 @@ __pycache__/
 .ruff_cache/
 artifacts/
 *.pickle
+!tests/fixtures/legacy_models/*.pickle
 *.ubj
 .env
 !*.example

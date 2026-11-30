@@ -1,0 +1,83 @@
+{
+  "source_commit": "8ad4e2f236c0dc26b761e1ffcdcbcf879928cb00",
+  "config": {
+    "endpoint": "https://data.cityofnewyork.us/resource/erm2-nwe9.json",
+    "source": "nyc311:erm2-nwe9",
+    "source_start_date": "2020-01-01",
+    "business_timezone": "America/New_York",
+    "categories": [
+      "Noise - Residential"
+    ],
+    "boroughs": [
+      "QUEENS"
+    ],
+    "unknown_policy": "exclude",
+    "category_mapping_version": "nyc311-groups-v1",
+    "page_size": 5000,
+    "write_batch_size": 250,
+    "lookback_days": 7,
+    "cpu_threads": 1,
+    "connect_timeout_seconds": 10,
+    "read_timeout_seconds": 60,
+    "retry_attempts": 6,
+    "retry_base_seconds": 5,
+    "retry_max_seconds": 60,
+    "lease_seconds": 120,
+    "maturity_days": 2,
+    "maturity_min_reads": 2,
+    "maturity_read_separation_hours": 12,
+    "maturity_hour_check_min_count": 1000,
+    "maturity_min_active_hours": 22,
+    "maturity_max_revision_fraction": 0.02,
+    "source_completed_lag_days": 1,
+    "update_mode": "auto",
+    "update_overlap_seconds": 3600,
+    "daily_page_budget": 200,
+    "reconciliation_days_per_run": 2,
+    "open_keys_per_run": 500,
+    "min_train_days": 90,
+    "folds": 3,
+    "fold_days": 14,
+    "holdout_days": 28,
+    "refit_days": 7,
+    "max_training_days": 730,
+    "candidate_timeout_seconds": 1800,
+    "catboost_iterations": 5,
+    "catboost_depth": 3,
+    "catboost_learning_rate": 0.05,
+    "catboost_l2_leaf_reg": 10.0,
+    "catboost_loss": "Poisson",
+    "catboost_feature_set": "legacy",
+    "catboost_offset": false,
+    "min_feature_history_days": 7,
+    "min_baseline_gain": 0.02,
+    "max_staleness_days": 7,
+    "seed": 42,
+    "feature_schema_version": "nyc311-features-v2",
+    "mongo_timeout_ms": 5000
+  },
+  "target": "2026-09-12",
+  "through": "2026-09-09",
+  "library_versions": {
+    "numpy": "2.1.3",
+    "pandas": "2.2.3",
+    "catboost": "1.2.10",
+    "pymongo": "4.10.1"
+  },
+  "models": {
+    "weekday_mean4": {
+      "sha256": "196b8b43cba6ba1b25ed79527a9735e4e7069ce444047e9400c913a60cf2aa1b",
+      "predictions": [
+        44.5,
+        144.5
+      ]
+    },
+    "catboost": {
+      "sha256": "d803a35e18f076841750bcb8e312c719703fea2fbf76e132d883ebad800a4ff1",
+      "predictions": [
+        2.647386410714825,
+        3.1327288871323384
+      ]
+    }
+  }
+}

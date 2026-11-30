@@ -27,7 +27,7 @@ New York midnight/DST and missing tomorrow; multiple versions and history beyond
 ### Task 2: Approved frontend
 
 - [x] Add Node behavioral tests for pure date/version selection, scope totals, null/zero observations, same-weekday matching, group coverage and four checked comparisons. Verify RED.
-- [x] Implement `presentation/outlook.mjs` helpers; use the approved preview's HTML/CSS layout in `presentation/index.html` / `presentation/styles.css`; implement data loading/rendering in `presentation/app.js`.
+- [x] Implement `nyc311/frontend/outlook.mjs` helpers; use the approved preview's HTML/CSS layout in `nyc311/frontend/index.html` / `nyc311/frontend/styles.css`; implement data loading/rendering in `nyc311/frontend/app.js`.
 - [x] Add abort/generation protection, recoverable errors, remembered borough, explicit missing-tomorrow state, history dates and versions. Refresh calendar/data on focus and periodically while visible. Optional comparison failures must leave the primary forecast usable.
 - [x] Keep full results collapsed on target changes, all-borough rows/cards and existing diagnostics in secondary details. Verify Node tests and browser interactions at 320–1280px, including delayed responses and empty/failure states.
 

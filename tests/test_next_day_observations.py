@@ -2,13 +2,13 @@ from datetime import datetime, timezone
 
 import pytest
 
-from pipeline.evaluation import evaluate
-from pipeline.ingestion import Ingestor
-from pipeline.refresh import current_snapshot, fetch_current
-from presentation.app import get_results
+from nyc311.modeling.evaluation import evaluate
+from nyc311.ingestion.service import Ingestor
+from nyc311.workflow import current_snapshot, fetch_current
+from nyc311.frontend.app import get_results
 from tests.fixtures import FixtureAPI
 from tests.test_api import row
-from transform.dataset_builder import DatasetBuilder
+from nyc311.preparation.dataset_builder import DatasetBuilder
 
 
 @pytest.mark.integration
@@ -17,11 +17,11 @@ def test_yesterdays_observations_are_visible_before_admission(mongo, config, mon
     config.maturity_read_separation_hours = 12
     config.page_size = 50
     now = datetime(2026, 11, 23, 15, tzinfo=timezone.utc)
-    for module in ('pipeline.ingestion', 'pipeline.manifests', 'transform.dataset_builder'):
+    for module in ('nyc311.ingestion.service', 'nyc311.core.manifests', 'nyc311.preparation.dataset_builder'):
         monkeypatch.setattr(module + '.utcnow', lambda: now)
     api = FixtureAPI([row(str(h), f'2026-11-23T{h:02}:00:00') for h in range(24)]
                      + [row('today', '2026-11-24T00:00:00')], config.page_size)
-    monkeypatch.setattr('pipeline.ingestion.NYC311Scraper', lambda cfg: api)
+    monkeypatch.setattr('nyc311.ingestion.service.NYC311Scraper', lambda cfg: api)
     Ingestor(mongo, config, api).run('history', 'seed', 'backfill', '2026-11-20', '2026-11-22',
                                    origin='2026-11-23', purpose='backtest')
     db = mongo.db
@@ -71,7 +71,7 @@ def test_yesterdays_observations_are_visible_before_admission(mongo, config, mon
 @pytest.mark.parametrize('utc_hour,end_date', [(2, '2026-11-22'), (15, '2026-11-23')])
 def test_snapshot_freshness_uses_the_previous_new_york_day(mongo, config, monkeypatch, utc_hour, end_date):
     now = datetime(2026, 11, 24, utc_hour, tzinfo=timezone.utc)
-    for module in ('pipeline.ingestion', 'pipeline.manifests', 'transform.dataset_builder'):
+    for module in ('nyc311.ingestion.service', 'nyc311.core.manifests', 'nyc311.preparation.dataset_builder'):
         monkeypatch.setattr(module + '.utcnow', lambda: now)
     importer = Ingestor(mongo, config, FixtureAPI([], config.page_size))
     old = importer.run('old-cutoff', 'old', 'backfill', '2026-11-19', '2026-11-21', purpose='backtest')
@@ -87,11 +87,11 @@ def test_snapshot_freshness_uses_the_previous_new_york_day(mongo, config, monkey
 @pytest.mark.integration
 @pytest.mark.parametrize('end_date', ['2026-11-22', '2026-11-23'])
 def test_provisional_tail_preserves_the_full_training_window(mongo, config, monkeypatch, end_date):
-    from models.validation import date_folds
+    from nyc311.modeling.validation import date_folds
     config.max_training_days = 23
     config.validate()
     now = datetime(2026, 11, 24, 15, tzinfo=timezone.utc)
-    for module in ('pipeline.ingestion', 'pipeline.manifests', 'transform.dataset_builder'):
+    for module in ('nyc311.ingestion.service', 'nyc311.core.manifests', 'nyc311.preparation.dataset_builder'):
         monkeypatch.setattr(module + '.utcnow', lambda: now)
     ingestion = Ingestor(mongo, config, FixtureAPI([], config.page_size)).run(
         'full-window', 'one', 'backfill', '2026-10-15', end_date, purpose='backtest')

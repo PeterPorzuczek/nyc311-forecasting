@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { measure, completeRows } from '../presentation/map-model.mjs';
+import { measure, completeRows } from '../nyc311/frontend/map-model.mjs';
 
 const boroughs = ['BRONX', 'BROOKLYN', 'MANHATTAN', 'QUEENS', 'STATEN ISLAND', 'UNKNOWN'];
 const categories = ['OTHER', 'Illegal Parking', 'Blocked Driveway', 'Noise - Residential', 'Noise - Street/Sidewalk', 'Noise - Commercial'];

@@ -32,7 +32,7 @@ const fmt=n=>n.toLocaleString('en-US');
      }
      const file=url.pathname.endsWith('.mjs')||url.pathname.endsWith('.js')||url.pathname.endsWith('.css')?url.pathname.slice(1):'index.html';
      assert.match(file,/^[a-z-]+\.(mjs|js|css|html)$/);
-     return route.fulfill({contentType:file.endsWith('.css')?'text/css':file.endsWith('.html')?'text/html':'text/javascript',body:fs.readFileSync('presentation/'+file,'utf8')});
+     return route.fulfill({contentType:file.endsWith('.css')?'text/css':file.endsWith('.html')?'text/html':'text/javascript',body:fs.readFileSync('nyc311/frontend/'+file,'utf8')});
     });
     const ready=()=>page.waitForFunction(()=>document.querySelector('#forecast-app').getAttribute('aria-busy')==='false'&&!document.querySelector('.outlook-view').hidden);
     await page.goto('http://nyc311.test/tomorrow');await ready();

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { monthGrid, shiftMonth } from '../presentation/calendar.mjs';
+import { monthGrid, shiftMonth } from '../nyc311/frontend/calendar.mjs';
 
 test('month navigation crosses years in both directions without day overflow', () => {
   assert.equal(shiftMonth('2026-12', 1), '2027-01');

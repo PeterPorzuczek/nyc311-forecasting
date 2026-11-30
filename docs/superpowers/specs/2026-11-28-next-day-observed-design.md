@@ -4,7 +4,7 @@ The user approved separating display availability from model admission and expli
 prohibited starting Jenkins. Yesterday's fetched counts must appear as provisional;
 only observations passing the existing maturity checks can enter training or scoring.
 
-The defect is in `pipeline/refresh.py`: both fetching and cache validation use the
+The defect is in `nyc311/workflow.py`: both fetching and cache validation use the
 maximum of the publication lag and maturity age. Production therefore stops at D-2.
 Dataset building, evaluation and presentation already separate provisional counts.
 

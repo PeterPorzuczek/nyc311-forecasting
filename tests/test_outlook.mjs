@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aggregateRows, selectPublication, previousPublication, historicalDates, matchingWeekdays, findComparisons, difference } from '../presentation/outlook.mjs';
+import { aggregateRows, selectPublication, previousPublication, historicalDates, matchingWeekdays, findComparisons, difference } from '../nyc311/frontend/outlook.mjs';
 
 const row = (category, forecast, observed, status = 'admitted', borough = 'QUEENS') =>
   ({ borough, complaint_type_group: category, y_pred: forecast, observed_count: observed, label_status: status });

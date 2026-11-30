@@ -14,13 +14,13 @@ No new runtime dependencies, database writes or fetch/model/seed builds. Reuse c
 Unknown date/version links must not fall back to other results. Shared URLs must override recipient preferences. Popstate during pending requests must cancel stale results. Fixed-date links must remain fixed across midnight while Tomorrow rolls forward. Calendar focus/availability must survive refresh and month boundaries.
 
 ### Task 1: Route/date contracts and server entry
-Files: presentation/{routes.mjs,outlook.mjs,app.py}, tests/{test_routes.mjs,test_outlook.mjs,test_forecast_calendar.py}.
+Files: nyc311/frontend/{routes.mjs,outlook.mjs,app.py}, tests/{test_routes.mjs,test_outlook.mjs,test_forecast_calendar.py}.
 Interfaces: parseRoute(pathname,search)->{mode,date,borough,category,version,rootEntry} or {error}; routePath(state)->URL path/query. historicalDates includes published dates through calendar.tomorrow. selectPublication returns null when an explicit run is missing.
 - [x] Add pure route round-trip, invalid-date/filter, Tomorrow/date distinction, explicit-version and calendar range tests; observe RED then implement and run GREEN.
 - [x] Test HTTP direct entries /tomorrow,/history,/forecast/date and narrow404 behavior; observe RED then serve only valid route patterns and routes.mjs.
 
 ### Task 2: Navigation and Tomorrow calendar
-Files: presentation/{app.js,calendar.mjs,styles.css}, tests/check_outlook_browser.cjs, README.md.
+Files: nyc311/frontend/{app.js,calendar.mjs,styles.css}, tests/check_outlook_browser.cjs, README.md.
 - [x] Test shared direct entry/reload, preference override, filter URLs, Back/Forward, pending loads, unavailable links, calendar Tomorrow and day rollover. Observe RED.
 - [x] Wire state/URL navigation, default History canonicalization and strict unavailable states. Add accessible Tomorrow shortcut and historical tomorrow badge. Run browser/Node tests and inspect desktop/mobile.
 

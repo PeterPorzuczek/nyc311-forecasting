@@ -27,9 +27,9 @@ refresh lifecycle test covers earlier visibility and subsequent admission.
 
 ## Task 1: Decouple refresh availability from maturity
 
-**Files:** `pipeline/refresh.py`, `tests/test_next_day_observations.py`,
+**Files:** `nyc311/workflow.py`, `tests/test_next_day_observations.py`,
 `tests/test_refresh.py`, `tests/test_verification.py`, `tests/test_pipeline.py`,
-`pipeline/ingestion.py`, `transform/dataset_builder.py`, `tests/test_maturity.py`,
+`nyc311/ingestion/service.py`, `nyc311/preparation/dataset_builder.py`, `tests/test_maturity.py`,
 `README.md`, `docs/data_maturity.md`.
 
 **Interfaces:** Keep `fetch_current` and `current_snapshot` signatures and output keys.

@@ -4,7 +4,7 @@ from unittest.mock import Mock
 import pytest
 import requests
 
-from extract.nyc311_scraper import APIError, NYC311Scraper
+from nyc311.ingestion.nyc311_scraper import APIError, NYC311Scraper
 
 
 def response(payload, code=200, headers=None):
