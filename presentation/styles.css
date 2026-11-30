@@ -2,7 +2,8 @@
 #forecast-app *{box-sizing:border-box}
 #forecast-app [hidden]{display:none!important}
 #forecast-app h2,#forecast-app h3,#forecast-app p{margin:0}
-#forecast-app .outlook-brand{font-size:12px;letter-spacing:.08em;font-weight:600;color:var(--outlook-muted)}
+#forecast-app .outlook-brand{font-size:26px;line-height:1.2;letter-spacing:-.035em;font-weight:650;color:var(--outlook-brand)}
+#forecast-app .outlook-tagline{font-size:13px;color:var(--outlook-muted);margin-top:5px}
 #forecast-app .outlook-header{margin-bottom:24px;padding-right:80px}
 #forecast-app .outlook-header h2{font-size:26px;letter-spacing:-.03em;font-weight:600;margin-top:5px}
 #forecast-app .outlook-toolbar{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
@@ -75,9 +76,17 @@
 #forecast-app .outlook-weekday-row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;padding:7px 0;font-variant-numeric:tabular-nums}
 #forecast-app .outlook-details-copy{font-size:12px;color:var(--outlook-muted);padding-bottom:14px;overflow-wrap:anywhere}
 #forecast-app .outlook-prototype-note{font-size:11px;color:var(--outlook-muted);margin-top:18px}
+#forecast-app .outlook-footer{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:32px;margin-top:32px;border-top:1px solid var(--outlook-border);padding-top:22px;font-size:13px;color:var(--outlook-muted)}
+#forecast-app .outlook-footer h2{font-size:14px;font-weight:600;color:var(--outlook-ink);margin:0 0 8px}
+#forecast-app .outlook-about p{max-width:62ch}
+#forecast-app .outlook-author a{display:inline-flex;flex-direction:column;justify-content:center;gap:3px;min-height:44px;max-width:100%;color:var(--outlook-brand);font-weight:600;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+#forecast-app .outlook-author a span{font-weight:400;font-size:12px}
+#forecast-app .outlook-author a:focus-visible{outline:2px solid var(--outlook-brand);outline-offset:4px;border-radius:3px}
 #forecast-app .outlook-sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:700px){
  #forecast-app{padding:16px}
+ #forecast-app .outlook-brand{font-size:24px}
+ #forecast-app .outlook-footer{grid-template-columns:minmax(0,1fr);gap:20px;margin-top:24px}
  #forecast-app .outlook-header{padding-right:60px;margin-bottom:18px}
  #forecast-app .outlook-header h2{font-size:23px}
  #forecast-app .outlook-toolbar{align-items:stretch;gap:12px}
