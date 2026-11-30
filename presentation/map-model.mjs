@@ -1,13 +1,15 @@
 export const boroughNames = { '': 'New York City', BRONX: 'Bronx', BROOKLYN: 'Brooklyn', MANHATTAN: 'Manhattan',
   QUEENS: 'Queens', 'STATEN ISLAND': 'Staten Island', UNKNOWN: 'Unknown borough' };
 export const categories = [
-  { key: 'OTHER', name: 'Other requests', color: 'other' },
   { key: 'Illegal Parking', name: 'Illegal parking', color: 'parking' },
   { key: 'Noise - Residential', name: 'Residential noise', color: 'residential' },
   { key: 'Blocked Driveway', name: 'Blocked driveway', color: 'driveway' },
   { key: 'Noise - Street/Sidewalk', name: 'Street / sidewalk noise', color: 'street' },
   { key: 'Noise - Commercial', name: 'Commercial noise', color: 'commercial' },
+  { key: 'OTHER', name: 'Other requests', color: 'other' },
 ];
+
+export const otherLast = (a, b) => Number(a === 'OTHER') - Number(b === 'OTHER');
 
 // A partial or duplicated group set must never look like a complete total.
 export function measure(run, borough = '', category = '', field = 'y_pred') {

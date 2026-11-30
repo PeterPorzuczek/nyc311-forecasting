@@ -14,4 +14,6 @@ Missing reasons, winner identities or candidate results are explicitly unavailab
 
 Verification on 2026-11-30: **110 Python tests passed** against isolated native Mongo test databases, **30 JavaScript tests passed**, and existing Playwright scenarios plus the new audit checks passed with no page errors. The new section was checked at1280,390 and320px, including reuse, partial records, timezone labels and filter independence. Ruff and diff checks passed. The existing Apache adapter accepts the changed source anchors. An independent review was completed and all findings were addressed with regressions.
 
-No Jenkins builds, production writes or model retraining were performed for this change. Deployment requires updating the frontend service, including its Python API and static assets; existing saved records then become visible immediately.
+The initial implementation did not start Jenkins or retrain the model. The subsequent frontend release includes the Python API and static assets so existing saved records become visible immediately; it requires no production data writes or model job.
+
+Request categories use six distinct decorative SVG icons alongside text in map composition, the selected filter, category summaries, full results and diagnostics. Other requests stays last even when its count is highest; other categories retain their existing ranking. Incomplete diagnostic keys do not prevent valid forecasts and model evidence from rendering. Native filter options keep their text labels for mobile and keyboard accessibility.

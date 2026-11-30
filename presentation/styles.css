@@ -59,6 +59,9 @@
 #forecast-app td:nth-child(2){font-weight:600;font-size:23px;color:var(--outlook-brand)}
 #forecast-app td:nth-child(4){font-size:13px;color:var(--outlook-muted);font-variant-numeric:tabular-nums}
 #forecast-app .outlook-cell-label{display:none}
+#forecast-app .category-label{display:inline-flex;align-items:center;gap:9px;min-width:0;max-width:100%;text-align:left}
+#forecast-app .category-label>span{min-width:0;overflow-wrap:anywhere}
+#forecast-app .category-icon{width:22px;height:22px;flex:none;color:var(--outlook-muted);vertical-align:middle}
 #forecast-app .outlook-status{font-size:13px;color:var(--outlook-muted);margin:14px 0 0}
 #forecast-app .outlook-status[data-status=provisional]{color:var(--outlook-caution)}
 #forecast-app .outlook-context-details,#forecast-app .outlook-full-results,#forecast-app .outlook-technical{margin-top:14px;border:1px solid var(--outlook-border);border-radius:8px;background:var(--outlook-panel);padding:0 16px}

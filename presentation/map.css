@@ -11,7 +11,9 @@
 #forecast-map .at-back{border:0;background:var(--at-soft);border-radius:6px;color:var(--at-blue);padding:7px 10px;font-size:12px;min-height:40px}
 #forecast-map .at-filter-row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:center;gap:18px;padding:14px 18px;border-block:1px solid var(--at-rule);background:var(--at-soft)}
 #forecast-map .at-type-label{display:grid;gap:5px;min-width:0;font-size:12px;color:var(--at-muted)}
-#forecast-map .at-type-select{width:100%;min-width:0;min-height:44px;padding:8px 30px 8px 11px;font-size:14px;border:1px solid var(--at-rule);border-radius:7px;color:var(--at-ink);background:var(--at-paper)}
+#forecast-map .at-type-control{position:relative;display:block;min-width:0}
+#forecast-map .at-type-icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);pointer-events:none;display:flex}
+#forecast-map .at-type-select{width:100%;min-width:0;min-height:44px;padding:8px 30px 8px 42px;font-size:14px;border:1px solid var(--at-rule);border-radius:7px;color:var(--at-ink);background:var(--at-paper)}
 #forecast-map .at-filter-total{display:grid;gap:3px;text-align:right;font-size:11px;color:var(--at-muted)}
 #forecast-map .at-filter-total strong{font-size:23px;line-height:1.2;font-weight:600;color:var(--at-ink);font-variant-numeric:tabular-nums}
 #forecast-map .at-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(240px,1fr);grid-template-rows:auto 1fr;grid-template-areas:"map summary" "map mix"}
@@ -51,6 +53,7 @@
 #forecast-map .at-cat-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:baseline;font-size:12px}
 #forecast-map .at-cat-value{font-weight:600;font-size:14px;font-variant-numeric:tabular-nums}
 #forecast-map .at-cat-name{overflow-wrap:anywhere}
+#forecast-map .at-cat-name .category-icon{color:var(--cat-color)}
 #forecast-map .at-track{display:block;background:var(--outlook-bg);height:5px;margin-top:5px;border-radius:3px;overflow:hidden}
 #forecast-map .at-fill{display:block;height:100%;width:0;border-radius:3px;transition:width .5s ease;background:var(--cat-color)}
 #forecast-map .at-category-note{font-size:11px;color:var(--at-muted);margin-top:8px;overflow-wrap:anywhere}

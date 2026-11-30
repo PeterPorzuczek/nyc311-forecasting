@@ -38,7 +38,7 @@ const fmt = value => value == null ? '—' : value.toLocaleString('en-US');
     return route.fulfill(config.failed.has(id) ? { status: 503, body: 'Unavailable' } : { json: config.overrides?.[id] || runs.filter(run => run.run_id === id) });
    }
    const file = { '/': 'index.html', '/styles.css': 'styles.css', '/app.js': 'app.js', '/outlook.mjs': 'outlook.mjs',
-    '/map-model.mjs': 'map-model.mjs', '/forecast-map.mjs': 'forecast-map.mjs', '/boroughs.mjs': 'boroughs.mjs', '/map.css': 'map.css', '/calendar.mjs': 'calendar.mjs', '/routes.mjs': 'routes.mjs', '/model-details.mjs':'model-details.mjs' }[url.pathname]
+    '/map-model.mjs': 'map-model.mjs', '/forecast-map.mjs': 'forecast-map.mjs', '/boroughs.mjs': 'boroughs.mjs', '/map.css': 'map.css', '/calendar.mjs': 'calendar.mjs', '/routes.mjs': 'routes.mjs', '/model-details.mjs':'model-details.mjs', '/category-icons.mjs':'category-icons.mjs' }[url.pathname]
     || (['/tomorrow','/history'].includes(url.pathname) || /^\/forecast\/\d{4}-\d{2}-\d{2}$/.test(url.pathname) ? 'index.html' : null);
    if (!file) return route.fulfill({ status: 404, body: 'Not found' });
    return route.fulfill({ contentType: file.endsWith('.css') ? 'text/css' : file.endsWith('.html') ? 'text/html' : 'text/javascript', body: fs.readFileSync('presentation/' + file, 'utf8') });
@@ -52,6 +52,43 @@ const fmt = value => value == null ? '—' : value.toLocaleString('en-US');
   await page.locator(`.outlook-calendar-day[data-date="${date}"]`).click();
  }
  try {
+  const partialDiagnostics=structuredClone(future);
+  partialDiagnostics.diagnostics=[{borough:'BRONX',complaint_type_group:'OTHER',counts:{n:10}},
+   {borough:'BRONX',counts:{n:7}}, {complaint_type_group:'Illegal Parking',counts:{n:5}}];
+  const partialDiagnosticPage=await open({overrides:{[future.run_id]:[partialDiagnostics]}});await ready(partialDiagnosticPage.page);
+  assert.equal(await partialDiagnosticPage.page.locator('.outlook-diagnostics tbody tr').count(),3);
+  assert.match(await partialDiagnosticPage.page.locator('.outlook-diagnostics').textContent(),/Unknown category/);
+  await partialDiagnosticPage.page.close();checks.push({partialDiagnosticsPreserveForecast:true});
+  for (const width of [1280,390,320]) {
+   const {page}=await open();await ready(page);await page.setViewportSize({width,height:900});
+   async function categoryChecks() {
+    assert.equal(await page.locator('.at-type-select option').last().getAttribute('value'),'OTHER');
+    assert.equal(await page.locator('.at-category').last().getAttribute('data-category'),'OTHER');
+    assert.equal(await page.locator('.outlook-category-panel tbody tr').last().locator('td').first().innerText(),'Other requests');
+    for(const selector of ['.at-cat-name','.outlook-category-panel td:first-child']) {
+     const icons=page.locator(selector+' svg.category-icon');assert.equal(await icons.count(),6);
+     const paths=await icons.evaluateAll(nodes=>nodes.map(n=>n.innerHTML));assert.equal(new Set(paths).size,6);
+     assert.ok(await icons.evaluateAll(nodes=>nodes.every(n=>n.getAttribute('aria-hidden')==='true'&&n.getAttribute('focusable')==='false')));
+    }
+    for(const selector of ['.outlook-full-results tbody','.outlook-diagnostics tbody']) {
+     assert.equal(await page.locator(selector+' svg.category-icon').count(),36);
+     const lastInBorough=await page.locator(selector+' tr').evaluateAll(rows=>rows.filter((row,i)=>i%6===5).map(row=>row.cells[1].textContent));
+     assert.deepEqual(lastInBorough,Array(6).fill('OTHER'));
+    }
+   }
+   await categoryChecks();
+   await page.locator('.at-type-select').selectOption('Noise - Residential');await ready(page);
+   assert.equal(await page.locator('.at-type-icon svg').getAttribute('data-category'),'Noise - Residential');
+   assert.equal(await page.locator('.outlook-category-panel tbody tr').count(),1);
+   await page.locator('.at-type-select').selectOption('');await ready(page);
+   await page.screenshot({path:`artifacts/category-icons-${width}.png`,fullPage:true});
+   await page.locator('[data-mode="history"]').click();await ready(page);
+   await categoryChecks();
+   await page.screenshot({path:`artifacts/category-icons-history-${width}.png`,fullPage:true});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   await page.close();
+  }
+  checks.push({categoryIcons:true,otherLast:true,categoryIconsMobile:true});
   const auditRun=structuredClone(future);
   auditRun.model_id='model-'.repeat(15);
   auditRun.selection={selected_model:'weekday_mean4',selection_reason:'lowest_selection_MAE',baseline:'weekday_mean4',baseline_mae:10,minimal_gain:0.02,holdout_used_for_selection:false,tie_break_rule:['seasonal_naive','weekday_mean4','catboost_mae']};
