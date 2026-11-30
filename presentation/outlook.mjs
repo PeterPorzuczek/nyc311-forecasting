@@ -1,12 +1,12 @@
 // Pure view-model helpers. Forecasts and observations remain immutable inputs.
 export function historicalDates(calendar) {
-  return [...new Set(calendar.runs.map(run => run.target_date).filter(date => date <= calendar.today))].sort().reverse();
+  return [...new Set(calendar.runs.map(run => run.target_date).filter(date => date <= calendar.tomorrow))].sort().reverse();
 }
 
 export function selectPublication(calendar, mode, historyDate, runId = null) {
   const target = mode === 'tomorrow' ? calendar.tomorrow : historyDate;
   const versions = calendar.runs.filter(run => run.target_date === target);
-  return versions.find(run => run.run_id === runId) || versions[0] || null;
+  return (runId ? versions.find(run => run.run_id === runId) : versions[0]) || null;
 }
 
 export function scopeRows(run, borough = '') {

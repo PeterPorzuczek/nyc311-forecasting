@@ -23,15 +23,18 @@ export function mountCalendar(root, { onSelect }) {
     <div id="history-calendar" class="outlook-calendar" popover role="dialog" aria-label="Choose forecast date" aria-describedby="history-calendar-legend">
       <div class="outlook-calendar-heading"><strong>Choose forecast date</strong><button type="button" class="outlook-calendar-close" aria-label="Close calendar">×</button></div>
       <div class="outlook-calendar-nav"><button type="button" class="outlook-month-prev" aria-label="Previous month">←</button><h3 class="outlook-calendar-month" id="history-calendar-month" aria-live="polite"></h3><button type="button" class="outlook-month-next" aria-label="Next month">→</button></div>
+      <button type="button" class="outlook-calendar-tomorrow" hidden></button>
       <div class="outlook-calendar-weekdays" aria-hidden="true">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => `<span>${day}</span>`).join('')}</div>
       <div class="outlook-calendar-days" role="group" aria-labelledby="history-calendar-month"></div>
       <p id="history-calendar-legend" class="outlook-calendar-legend"><span aria-hidden="true"></span>Orange days have a forecast</p>
     </div>`;
   const $ = selector => root.querySelector(selector);
   const trigger = $('.outlook-date'), popup = $('.outlook-calendar'), days = $('.outlook-calendar-days');
-  let available = new Set(), selected = null, month = null;
+  let available = new Set(), selected = null, month = null, tomorrow = null;
+  let refreshing = false, resumeFocus = null;
   const isOpen = () => popup.matches(':popover-open');
   function close(restoreFocus = false) {
+    refreshing = false;resumeFocus = null;popup.removeAttribute('aria-busy');
     if (isOpen()) popup.hidePopover();
     trigger.setAttribute('aria-expanded', 'false');
     if (restoreFocus) trigger.focus({ preventScroll: true });
@@ -52,7 +55,7 @@ export function mountCalendar(root, { onSelect }) {
       node.type = 'button';node.className = 'outlook-calendar-day';node.dataset.date = date;
       node.textContent = String(Number(date.slice(-2)));node.disabled = !available.has(date);
       node.tabIndex = date === tabDate ? 0 : -1;
-      node.setAttribute('aria-label', `${label(date)} · ${node.disabled ? 'No forecast' : 'Forecast available'}`);
+      node.setAttribute('aria-label', `${date === tomorrow ? 'Tomorrow · ' : ''}${label(date)} · ${node.disabled ? 'No forecast' : 'Forecast available'}`);
       node.setAttribute('aria-pressed', String(date === selected));
       node.onclick = () => { close(true);onSelect(date); };
       return node;
@@ -65,13 +68,14 @@ export function mountCalendar(root, { onSelect }) {
   $('.outlook-month-prev').onclick = () => moveMonth(-1);
   $('.outlook-month-next').onclick = () => moveMonth(1);
   $('.outlook-calendar-close').onclick = () => close(true);
+  $('.outlook-calendar-tomorrow').onclick = () => { close(true);onSelect(tomorrow); };
   popup.addEventListener('beforetoggle', event => {
     const opening = event.newState === 'open';
     trigger.setAttribute('aria-expanded', String(opening));
     if (opening) {
       month = (selected || [...available].sort().at(-1)).slice(0, 7);render();
       requestAnimationFrame(() => { if (isOpen()) focusDay(selected); });
-    }
+    } else { refreshing = false;resumeFocus = null;popup.removeAttribute('aria-busy'); }
   });
   popup.addEventListener('keydown', event => {
     if (event.key === 'Escape') { event.preventDefault();close(true);return; }
@@ -94,10 +98,19 @@ export function mountCalendar(root, { onSelect }) {
     if (date) { month = date.slice(0, 7);render();focusDay(date); }
   });
   return {
-    update({ dates, selectedDate }) {
-      const changed = selected !== selectedDate || dates.length !== available.size || dates.some(date => !available.has(date));
+    update({ dates, selectedDate, tomorrow: nextTomorrow }) {
+      if (refreshing) return;
+      const restore = resumeFocus;resumeFocus = null;
+      const changed = restore || tomorrow !== nextTomorrow || selected !== selectedDate || dates.length !== available.size || dates.some(date => !available.has(date));
       const focusedDate = days.contains(document.activeElement) ? document.activeElement.dataset.date : null;
+      popup.removeAttribute('aria-busy');
+      $('.outlook-month-prev').disabled = false;$('.outlook-month-next').disabled = false;
       available = new Set(dates);
+      tomorrow = nextTomorrow;
+      const shortcut = $('.outlook-calendar-tomorrow');
+      shortcut.hidden = !tomorrow;shortcut.disabled = !available.has(tomorrow);
+      shortcut.textContent = tomorrow ? `Tomorrow · ${new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',timeZone:'UTC'}).format(asDate(tomorrow))}${shortcut.disabled ? ' · Not published' : ''}` : '';
+      shortcut.setAttribute('aria-label', tomorrow ? `Tomorrow, ${label(tomorrow)}${shortcut.disabled ? ', not published' : ''}` : 'Tomorrow');
       if (selected !== selectedDate) month = selectedDate?.slice(0, 7) || null;
       selected = selectedDate;
       trigger.disabled = !dates.length;
@@ -107,9 +120,22 @@ export function mountCalendar(root, { onSelect }) {
       if (!dates.length) close();
       else if (isOpen() && changed) {
         render();
-        if (focusedDate) focusDay(focusedDate);
+        if (restore?.date || focusedDate) focusDay(restore?.date || focusedDate);
+        else if (restore?.element && popup.contains(restore.element)) restore.element.focus({preventScroll:true});
       }
     },
     close: () => close(),
+    suspend() {
+      if (!isOpen() || refreshing) return;
+      refreshing = true;
+      resumeFocus = {date:document.activeElement.dataset.date,element:document.activeElement};
+      popup.setAttribute('aria-busy','true');
+      root.querySelectorAll('button:not(.outlook-calendar-close)').forEach(button => button.disabled = true);
+      $('.outlook-calendar-close').focus({preventScroll:true});
+    },
+    resume: () => { refreshing = false; },
+    cancelPending() {
+      const wasOpen = isOpen();refreshing = false;resumeFocus = null;return wasOpen;
+    },
   };
 }

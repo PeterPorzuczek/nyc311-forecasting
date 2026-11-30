@@ -1,5 +1,6 @@
 import argparse
 import json
+import re
 import sys
 from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -76,7 +77,8 @@ def make_handler(store):
               "/forecast-map.mjs": ("forecast-map.mjs", "text/javascript; charset=utf-8"),
               "/boroughs.mjs": ("boroughs.mjs", "text/javascript; charset=utf-8"),
               "/map.css": ("map.css", "text/css; charset=utf-8"),
-              "/calendar.mjs": ("calendar.mjs", "text/javascript; charset=utf-8")}
+              "/calendar.mjs": ("calendar.mjs", "text/javascript; charset=utf-8"),
+              "/routes.mjs": ("routes.mjs", "text/javascript; charset=utf-8")}
 
     class Handler(BaseHTTPRequestHandler):
         def respond(self, status, body, content_type):
@@ -95,6 +97,8 @@ def make_handler(store):
                 if parsed.path == "/health":
                     store.healthcheck()
                     self.respond(200, "ok", "text/plain")
+                elif parsed.path in {"/tomorrow", "/history"} or re.fullmatch(r"/forecast/[0-9]{4}-[0-9]{2}-[0-9]{2}", parsed.path):
+                    self.respond(200, (Path(__file__).parent / "index.html").read_text(encoding="utf-8"), "text/html; charset=utf-8")
                 elif parsed.path in assets:
                     name, content_type = assets[parsed.path]
                     self.respond(200, (Path(__file__).parent / name).read_text(encoding="utf-8"), content_type)
