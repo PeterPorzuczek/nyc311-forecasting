@@ -56,10 +56,12 @@ def test_outlook_http_preserves_existing_contract_and_explicit_asset_allowlist(m
     thread.start()
     base = f'http://127.0.0.1:{server.server_port}'
     try:
-        for path, mime in [('/', 'text/html'), ('/styles.css', 'text/css'), ('/app.js', 'text/javascript'),
+        for path, mime in [('/', 'text/html'), ('/tomorrow', 'text/html'), ('/history', 'text/html'),
+                           ('/forecast/2026-11-30?borough=BRONX', 'text/html'),
+                           ('/styles.css', 'text/css'), ('/app.js', 'text/javascript'),
                            ('/outlook.mjs', 'text/javascript'), ('/map-model.mjs', 'text/javascript'),
                            ('/forecast-map.mjs', 'text/javascript'), ('/boroughs.mjs', 'text/javascript'),
-                           ('/map.css', 'text/css'), ('/calendar.mjs', 'text/javascript')]:
+                           ('/map.css', 'text/css'), ('/calendar.mjs', 'text/javascript'), ('/routes.mjs', 'text/javascript')]:
             with urlopen(base + path) as response:
                 assert response.status == 200
                 assert mime in response.headers['Content-Type']
@@ -71,7 +73,8 @@ def test_outlook_http_preserves_existing_contract_and_explicit_asset_allowlist(m
             assert json.load(response)[0]['run_id'] == 'visible'
         with urlopen(base + '/health') as response:
             assert response.read() == b'ok'
-        for path, code in [('/../.env', 404), ('/api/prediction-results?limit=101', 400)]:
+        for path, code in [('/../.env', 404), ('/unknown', 404), ('/forecast/2026-11-30/extra', 404),
+                           ('/forecast/../../.env', 404), ('/api/prediction-results?limit=101', 400)]:
             with pytest.raises(HTTPError) as error:
                 urlopen(base + path)
             assert error.value.code == code

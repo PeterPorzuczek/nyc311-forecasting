@@ -2,15 +2,19 @@ import { aggregateRows, difference, findComparisons, historicalDates, scopeRows,
 import { boroughNames, categories as mapCategories, completeRows, measure } from './map-model.mjs';
 import { mountForecastMap } from './forecast-map.mjs';
 import { mountCalendar } from './calendar.mjs';
+import { parseRoute, routePath } from './routes.mjs';
 
 const root = document.getElementById('forecast-app');
 const $ = selector => root.querySelector(selector);
 const categoryNames = { OTHER: 'Other requests', 'Illegal Parking': 'Illegal parking', 'Blocked Driveway': 'Blocked driveway',
   'Noise - Residential': 'Residential noise', 'Noise - Street/Sidewalk': 'Street / sidewalk noise', 'Noise - Commercial': 'Commercial noise' };
 const state = { mode: 'tomorrow', borough: '', category: '', date: null, version: null };
+const initialRoute = parseRoute(location.pathname, location.search);
+let routeError = initialRoute.error || null;
+if (!routeError) Object.assign(state, initialRoute);
 try {
   const saved = localStorage.getItem('nyc311.borough');
-  if (Object.hasOwn(boroughNames, saved)) state.borough = saved;
+  if (initialRoute.rootEntry && !new URLSearchParams(location.search).has('borough') && Object.hasOwn(boroughNames, saved)) state.borough = saved;
 } catch { /* Browsing with storage disabled still works. */ }
 let calendar = null;
 let activeRequest = null;
@@ -38,22 +42,35 @@ const make = (tag, text, cls) => {
   if (cls) node.className = cls;
   return node;
 };
+function defaultHistoryDate() {
+  if (!calendar || state.date) return;
+  const dates = historicalDates(calendar);
+  state.date = dates.find(date => date < calendar.today) || dates.find(date => date === calendar.today) || dates[0] || null;
+}
+function syncRoute(replace = false) {
+  if (routeError) return;
+  const path = routePath(state);
+  if (location.pathname + location.search !== path) window.history[replace ? 'replaceState' : 'pushState'](null, '', path);
+}
+function navigate(patch) {
+  routeError = null;Object.assign(state, patch);
+  if (state.mode === 'history') defaultHistoryDate();
+  syncRoute();loadView();
+}
 function chooseBorough(borough) {
   if (!Object.hasOwn(boroughNames, borough)) return;
-  state.borough = borough;
   try { localStorage.setItem('nyc311.borough', borough); } catch { /* Optional preference. */ }
-  loadView();
+  navigate({borough});
 }
 const forecastMap = mountForecastMap($('#forecast-map'), {
   onBorough: chooseBorough,
   onCategory: category => {
     if (category && !mapCategories.some(item => item.key === category)) return;
-    state.category = category;
-    loadView();
+    navigate({category});
   },
 });
 const datePicker = mountCalendar($('.outlook-calendar-picker'), {
-  onSelect: date => { state.date = date;state.version = null;loadView(); },
+  onSelect: date => navigate({mode:'history', date, version:null}),
 });
 $('.outlook-history-map').addEventListener('toggle', () => {
   if ($('.outlook-history-map').open) forecastMap.resize();
@@ -107,7 +124,7 @@ function renderControls() {
   $('.outlook-borough').value = state.borough;
   $('.outlook-date-nav').hidden = state.mode !== 'history';
   const dates = calendar ? historicalDates(calendar) : [];
-  datePicker.update({ dates, selectedDate: state.date });
+  datePicker.update({ dates, selectedDate: state.date, tomorrow: calendar?.tomorrow });
   if (state.mode !== 'history') datePicker.close();
   const index = dates.indexOf(state.date);
   $('.outlook-prev').disabled = index < 0 || index >= dates.length - 1;
@@ -161,7 +178,7 @@ function render(run, comparisons = [], comparisonState = 'ready') {
   mapRoot.hidden = false;
   mapRoot.setAttribute('aria-label', future ? 'Tomorrow forecast map' : 'Historical forecast map');
   $('.outlook-history-map-title').textContent = `Forecast map · ${dateLabel(target)}${state.category ? ` · ${categoryNames[state.category]}` : ''}`;
-  $('.outlook-period').textContent = future ? 'TOMORROW' : target === calendar.today ? 'TODAY’S FORECAST' : 'PAST FORECAST';
+  $('.outlook-period').textContent = future ? 'TOMORROW' : target === calendar.tomorrow ? 'TOMORROW’S FORECAST' : target === calendar.today ? 'TODAY’S FORECAST' : 'PAST FORECAST';
   $('.outlook-date-label').textContent = dateLabel(target);
   $('.outlook-total').textContent = number(totals.forecast);
   $('.outlook-total-label').textContent = `${state.category ? categoryNames[state.category].toLowerCase() : 'requests'} forecast for ${boroughNames[state.borough]}`;
@@ -256,12 +273,15 @@ async function loadView() {
   const request = new AbortController();activeRequest = request;
   root.setAttribute('aria-busy', 'false');
   renderControls();
+  if (routeError) { $('.outlook-view').hidden = true;statusMessage(routeError, true);return; }
   if (!calendar) return;
   const metadata = selectPublication(calendar, state.mode, state.date, state.version);
   $('.outlook-view').hidden = true;
   if (!metadata) {
-    statusMessage(state.mode === 'tomorrow' ? `The forecast for tomorrow, ${dateLabel(calendar.tomorrow)}, has not been published yet.`
-      : 'No completed historical forecasts are available.', false, true);
+    const target = state.mode === 'tomorrow' ? calendar.tomorrow : state.date;
+    statusMessage(state.version ? `The requested forecast version is unavailable${target ? ` for ${dateLabel(target)}` : ''}.`
+      : state.mode === 'tomorrow' ? `The forecast for tomorrow, ${dateLabel(calendar.tomorrow)}, has not been published yet.`
+        : target ? `No published forecast is available for ${dateLabel(target)}.` : 'No published forecasts are available.', false, true);
     return;
   }
   statusMessage('Loading forecast…');
@@ -303,7 +323,7 @@ function invalidateCalendar() {
 async function refreshCalendar() {
   calendarRequest?.abort();
   const request = new AbortController();calendarRequest = request;
-  if (calendarExpired()) { invalidateCalendar();statusMessage('Refreshing forecasts for the new day…'); }
+  if (calendarExpired()) { datePicker.suspend();invalidateCalendar();statusMessage('Refreshing forecasts for the new day…'); }
   try {
     const result = await getJSON('/api/forecast-calendar', request.signal);
     if (request.signal.aborted) return;
@@ -312,28 +332,38 @@ async function refreshCalendar() {
     if (calendarExpired()) throw new Error('The calendar has expired.');
     clearTimeout(midnightTimer);
     midnightTimer = setTimeout(() => {
-      invalidateCalendar();statusMessage('Refreshing forecasts for the new day…');
+      datePicker.suspend();invalidateCalendar();statusMessage('Refreshing forecasts for the new day…');
       if (!document.hidden) refreshCalendar();
     }, Math.max(0, Date.parse(calendar.refresh_at) - Date.now()) + 50);
-    const dates = historicalDates(calendar);
-    if (!dates.includes(state.date)) { state.date = dates.find(date => date < calendar.today) || dates[0] || null;state.version = null; }
+    defaultHistoryDate();
+    if (selectPublication(calendar, state.mode, state.date, state.version)) syncRoute(true);
+    datePicker.resume();
     await loadView();
   } catch (error) {
     if (request.signal.aborted) return;
+    const restorePickerFocus = datePicker.cancelPending();
     invalidateCalendar();statusMessage('Unable to refresh forecasts. Try again.', true, true);
+    if (restorePickerFocus) $('.outlook-retry').focus({preventScroll:true});
   }
 }
 
 root.querySelectorAll('[data-mode]').forEach(button => button.onclick = () => {
-  state.mode = button.dataset.mode;state.version = null;loadView();
+  navigate({mode:button.dataset.mode,version:null});
 });
 $('.outlook-borough').onchange = event => chooseBorough(event.target.value);
-$('.outlook-category-reset').onclick = () => { state.category = '';loadView(); };
+$('.outlook-category-reset').onclick = () => navigate({category:''});
 for (const [selector, step] of [['.outlook-prev', 1], ['.outlook-next', -1]]) $(selector).onclick = () => {
   const dates = historicalDates(calendar), date = dates[dates.indexOf(state.date) + step];
-  if (date) { state.date = date;state.version = null;loadView(); }
+  if (date) navigate({date,version:null});
 };
-$('.outlook-version select').onchange = event => { state.version = event.target.value;loadView(); };
+$('.outlook-version select').onchange = event => navigate({version:event.target.value});
+window.addEventListener('popstate', () => {
+  const route = parseRoute(location.pathname, location.search);
+  routeError = route.error || null;
+  if (!routeError) Object.assign(state, route);
+  datePicker.close();
+  if (calendar) { defaultHistoryDate();loadView(); } else refreshCalendar();
+});
 $('.outlook-retry').onclick = refreshCalendar;
 const refreshIfNeeded = () => { if (!document.hidden && (!calendar || calendarExpired() || Date.now() - lastRefresh > 60000)) refreshCalendar(); };
 window.addEventListener('focus', refreshIfNeeded);

@@ -202,16 +202,18 @@ after viewing holdout results.
 
 The default view selects the exact next calendar date in `America/New_York`. If that production forecast has not been published, it shows an explicit unavailable state; it never relabels an older run as tomorrow. The location preference is stored locally in the browser.
 
-History uses a monthly calendar opened by clicking the date. Orange days have published forecasts; unavailable days cannot be selected. Month arrows cross year boundaries, and keyboard users can navigate with arrows, Page Up/Down, Home/End and Escape. The selected location and category are retained. Completed production versions remain available under **Model & publication details**. **Full results**, below **Same weekday history**, always contains all borough/category rows for the selected date; it starts collapsed and closes when the date changes. Mobile uses cards and desktop uses rows. Existing diagnostics remain in secondary details.
+History uses a monthly calendar opened by clicking the date, including published Tomorrow forecasts and a visible Tomorrow shortcut. Orange days have published forecasts; unavailable days cannot be selected. Month arrows cross year boundaries, and keyboard users can navigate with arrows, Page Up/Down, Home/End and Escape. The selected location and category are retained. Completed production versions remain available under **Model & publication details**. **Full results**, below **Same weekday history**, always contains all borough/category rows for the selected date; it starts collapsed and closes when the date changes. Mobile uses cards and desktop uses rows. Existing diagnostics remain in secondary details.
 
 The checked weekday reference uses the latest published version for each prior matching weekday, with the same group coverage and admitted observations. Up to four qualified dates are shown; absent observations remain absent, and provisional data is never a comparison baseline. The visible reference date identifies comparisons more than one week back. If a historical request fails, available checked comparisons remain visible with a partial-history notice and retry action.
 
 `/api/forecast-calendar` provides lightweight date/version metadata, New York today/tomorrow, and `refresh_at` for the next local midnight (including daylight saving changes). The existing `/api/prediction-results` and `/health` contracts are unchanged. The browser fetches the selected run and weekday references only, and refreshes at midnight, while visible, or on return to the tab. A failed refresh invalidates the old calendar, so an expired forecast cannot reappear as tomorrow.
 
+Share links use `/tomorrow` for the rolling next New York day and `/forecast/YYYY-MM-DD` for a fixed date. Query parameters `borough`, `category` and `run` preserve filters and an explicitly selected publication. Direct entries and reloads work; Back/Forward restore the view. Explicit links override local borough preferences. A missing or invalid date/version shows an unavailable state without substituting another forecast. `/history` opens the default historical date and `/` retains the local preference before normalizing the URL.
+
 Frontend checks (Node 20+; no Node dependency is needed in production):
 
 ```sh
-node --test tests/test_outlook.mjs tests/test_map_model.mjs tests/test_calendar.mjs
+node --test tests/test_outlook.mjs tests/test_map_model.mjs tests/test_calendar.mjs tests/test_routes.mjs
 # Optional browser checks with an installed Playwright package and Chromium:
 node tests/check_outlook_browser.cjs /absolute/path/to/playwright
 ```
