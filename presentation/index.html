@@ -29,7 +29,28 @@
 
 </section>
 <footer class="outlook-footer" aria-label="About NYC Tomorrow">
-  <div class="outlook-about"><h2>About NYC Tomorrow</h2><p>NYC Tomorrow forecasts the next day’s NYC 311 service requests by borough and category. Explore tomorrow’s outlook and compare past forecasts with observed counts.</p></div>
+  <div class="outlook-about">
+    <h2>What the forecast counts</h2>
+    <p>Noise complaints, illegal parking, blocked driveways and other requests sent to city agencies. NYC Tomorrow uses their history to estimate the next day’s request count for each borough and category.</p>
+    <p class="outlook-source-note">One request is counted once, on its creation date in New York time. Forecasts are calculated by this project.</p>
+    <details class="outlook-method"><summary>How to read and compare the numbers</summary><dl>
+      <dt>Forecast</dt><dd>The model’s expected request count for the selected date, using earlier data.</dd>
+      <dt>Observed</dt><dd>Requests recorded in the source for that date. Late records and revisions can change the total.</dd>
+      <dt>Checked observations</dt><dd>Source counts accepted for model evaluation after repeat collection, completeness and stability checks.</dd>
+      <dt>Other requests &amp; unknown boroughs</dt><dd>Five complaint types are shown separately; all remaining types form Other requests. Records without a recognised borough remain in the city total as Unknown borough.</dd>
+    </dl></details>
+  </div>
+  <div class="outlook-data-source">
+    <h2>Original data</h2>
+    <p class="outlook-source-provider">NYC Open Data · <code>erm2-nwe9</code></p>
+    <p><a href="https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9/about_data">311 Service Requests from 2020 to Present</a></p>
+    <p class="outlook-source-note">Published by NYC311. The source is updated daily and existing records may change.</p>
+    <ul class="outlook-source-links">
+      <li><a href="https://data.cityofnewyork.us/resource/erm2-nwe9.json">Source JSON API <code>/resource/erm2-nwe9.json</code></a></li>
+      <li><a href="https://dev.socrata.com/foundry/data.cityofnewyork.us/erm2-nwe9">API field documentation</a></li>
+      <li><a href="https://data.cityofnewyork.us/resource/erm2-nwe9.json?%24limit=5&amp;%24select=unique_key%2Ccreated_date%2Ccomplaint_type%2Cborough">Inspect 5 source records (JSON)</a></li>
+    </ul>
+  </div>
   <div class="outlook-author"><h2>Author &amp; contact</h2><a href="https://porzuczek.pl/" target="_blank" rel="noopener noreferrer" aria-label="Contact Piotr Porzuczek at porzuczek.pl (opens in a new tab)">Piotr Porzuczek<span>porzuczek.pl ↗</span></a></div>
 </footer>
 </div></main></body></html>
