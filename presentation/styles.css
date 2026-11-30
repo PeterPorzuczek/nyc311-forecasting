@@ -26,6 +26,7 @@
 #forecast-app .outlook-calendar-close{width:40px;border:0;font-size:24px}
 #forecast-app .outlook-calendar-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;margin:12px 0}
 #forecast-app .outlook-calendar-month{text-align:center;font-size:17px;font-weight:600}
+#forecast-app .outlook-calendar-tomorrow{width:100%;margin-bottom:12px;font-size:13px;font-weight:600;background:light-dark(#ffead1,#68401a);color:light-dark(#854000,#ffe5c8);border-color:light-dark(#efc99f,#9a6b37)}
 #forecast-app .outlook-calendar-weekdays,#forecast-app .outlook-calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 #forecast-app .outlook-calendar-weekdays{text-align:center;font-size:11px;color:var(--outlook-muted);margin-bottom:7px}
 #forecast-app .outlook-calendar-day{min-width:0;min-height:40px;padding:0;font-size:14px;border:1px solid transparent;font-variant-numeric:tabular-nums}
