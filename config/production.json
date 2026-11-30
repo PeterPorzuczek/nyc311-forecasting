@@ -8,7 +8,8 @@
     "Noise - Street/Sidewalk",
     "Noise - Commercial",
     "Illegal Parking",
-    "Blocked Driveway"
+    "Blocked Driveway",
+    "HEAT/HOT WATER"
   ],
   "boroughs": [
     "BRONX",
@@ -18,7 +19,7 @@
     "STATEN ISLAND"
   ],
   "unknown_policy": "include",
-  "category_mapping_version": "nyc311-groups-v1",
+  "category_mapping_version": "nyc311-groups-v2-heat",
   "page_size": 20000,
   "write_batch_size": 250,
   "lookback_days": 7,

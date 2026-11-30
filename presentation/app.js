@@ -1,5 +1,6 @@
 import { aggregateRows, difference, findComparisons, historicalDates, scopeRows, selectPublication, previousPublication } from './outlook.mjs';
-import { boroughNames, categories as mapCategories, completeRows, measure, otherLast } from './map-model.mjs';
+import { boroughNames, categories as mapCategories, categoriesForRun, completeRows, measure, otherLast } from './map-model.mjs';
+import { forecastHeading, errorBand, checkedError } from './forecast-context.mjs';
 import { mountForecastMap } from './forecast-map.mjs';
 import { mountCalendar } from './calendar.mjs';
 import { parseRoute, routePath } from './routes.mjs';
@@ -21,6 +22,7 @@ let calendar = null;
 let activeRequest = null;
 let calendarRequest = null;
 let cachedRuns = new Map();
+let cachedAccuracy = new Map();
 let lastRefresh = 0;
 let midnightTimer = null;
 const calendarExpired = () => calendar && Date.now() >= Date.parse(calendar.refresh_at);
@@ -161,6 +163,12 @@ function render(run, comparisons = [], comparisonState = 'ready') {
   const previous = future && run.target_date !== calendar.tomorrow;
   const filterRows = rows => rows.filter(row => !state.category || row.complaint_type_group === state.category);
   const target = run.target_date;
+  const heading = forecastHeading(target, calendar);
+  const band = errorBand(run, state.borough, state.category);
+  const rangeText = band ? `Indicative range: ${number(band.lower)} to ${number(band.upper)}` : 'Point estimate · uncertainty range unavailable';
+  const rangeNote = band
+    ? `This range uses the 80th percentile of absolute errors from ${band.days} reconstructed holdout days (${band.from} to ${band.through}), aggregated for this selection. Test horizon: ${band.horizon} days from available data; this forecast: ${run.effective_horizon_days} days. It describes historical errors, not a guaranteed 80% probability for this date. Longer data delays, holidays and changes in demand can fall outside it.`
+    : 'This is an estimate, not an exact future count. A range is shown only when at least 20 complete holdout days are saved for this model and selection. A percentage error alone cannot supply that range.';
   const groups = filterRows(scopeRows({ forecasts: completeRows(run) }, state.borough));
   const totals = aggregateRows(groups);
   totals.forecast = measure(run, state.borough, state.category);
@@ -183,12 +191,13 @@ function render(run, comparisons = [], comparisonState = 'ready') {
   historyMap.hidden = future;
   if (future) historyMap.open = false;
   mapRoot.hidden = false;
-  mapRoot.setAttribute('aria-label', previous ? `Previous forecast map for ${dateLabel(target)}` : future ? 'Tomorrow forecast map' : 'Historical forecast map');
+  mapRoot.setAttribute('aria-label', future ? `${heading} map for ${dateLabel(target)}` : 'Historical forecast map');
   $('.outlook-history-map-title').textContent = `Forecast map · ${dateLabel(target)}${state.category ? ` · ${categoryNames[state.category]}` : ''}`;
-  $('.outlook-period').textContent = previous ? 'PREVIOUS FORECAST' : future ? 'TOMORROW' : target === calendar.tomorrow ? 'TOMORROW’S FORECAST' : target === calendar.today ? 'TODAY’S FORECAST' : 'PAST FORECAST';
+  $('.outlook-period').textContent = heading;
   $('.outlook-date-label').textContent = dateLabel(target);
   $('.outlook-total').textContent = number(totals.forecast);
   $('.outlook-total-label').textContent = `${state.category ? categoryNames[state.category].toLowerCase() : 'requests'} forecast for ${boroughNames[state.borough]}`;
+  $('.outlook-range').textContent = rangeText;$('.outlook-range-note').textContent = rangeNote;
   $('.outlook-issued').textContent = `Published ${issuedLabel(run.issued_at)} · ${calendar.timezone}`;
   $('.outlook-context-label').textContent = future ? referenceLabel : `Observed · ${dateLabel(target)}`;
   $('.outlook-context-value').textContent = number(future ? referenceTotals?.observed : totals.observed);
@@ -206,7 +215,8 @@ function render(run, comparisons = [], comparisonState = 'ready') {
       : totals.status === 'provisional' ? 'Provisional observations. These counts may still increase.'
         : 'Forecast available. Observed counts will appear when source data arrives.';
   forecastMap.update({ run, borough: state.borough, category: state.category, mode: previous ? 'previous' : state.mode,
-    dateContext: `${target === calendar.today ? 'Forecast for today' : 'Earlier published forecast'}, shown while the forecast for ${dateLabel(calendar.tomorrow)} awaits publication.`,
+    heading, rangeText, rangeNote,
+    dateContext: `Latest published result. Tomorrow’s forecast will appear after the scheduled checks.`,
     dateLabel: forecastDateLabel(target), issuedLabel: $('.outlook-issued').textContent,
     referenceLabel: future ? referenceLabel : `Observed · ${dateLabel(target)}`,
     referenceValue: future ? reference ? measure(reference, state.borough, state.category, 'observed_count') : null : totals.observed,
@@ -281,7 +291,7 @@ function render(run, comparisons = [], comparisonState = 'ready') {
   info.push(facts, make('h4', 'Publication'), make('p', `Run: ${run.run_id}`),
     make('p', `Published: ${issuedLabel(run.issued_at)} · ${calendar.timezone} · ${run.purpose || 'Purpose not recorded'}`),
     make('p', `Data through: ${run.data_through_date || 'Not recorded'} · Horizon from available data: ${run.effective_horizon_days == null ? 'Not recorded' : `${run.effective_horizon_days} days`}`));
-  if (run.actual_status === 'admitted') info.push(make('p', `Whole-city forecast MAE: ${decimal(run.actual_metrics?.mae)} · WAPE: ${run.actual_metrics?.wape == null ? 'N/A' : decimal(run.actual_metrics.wape * 100) + '%'}`));
+  if (run.actual_status === 'admitted') info.push(make('p', `All borough/category rows: MAE ${decimal(run.actual_metrics?.mae)} requests per row · WAPE: ${run.actual_metrics?.wape == null ? 'N/A' : decimal(run.actual_metrics.wape * 100) + '%'}`));
   $('.outlook-model-info').replaceChildren(...info);
   const diagnostics = [...(run.diagnostics || [])].sort(byBoroughCategory);
   $('.outlook-diagnostic-details').hidden = !diagnostics.length;
@@ -291,7 +301,51 @@ function render(run, comparisons = [], comparisonState = 'ready') {
     item.borough, categoryLabel(item.complaint_type_group, item.complaint_type_group), number(item.counts?.n), number(item.counts?.zero_days), decimal(item.stability?.recent_mean), decimal(item.stability?.mean_shift),
   ]), [2, 3, 4, 5]);
   $('.outlook-diagnostic-table').replaceChildren(diagnosticTable);
-  $('.outlook-announcement').textContent = `${previous ? 'Previous forecast' : future ? 'Tomorrow' : 'History'}, ${dateLabel(target)}, ${boroughNames[state.borough]}${state.category ? `, ${categoryNames[state.category]}` : ''}, ${number(totals.forecast)} forecast requests.`;
+  $('.outlook-announcement').textContent = `${heading}, ${dateLabel(target)}, ${boroughNames[state.borough]}${state.category ? `, ${categoryNames[state.category]}` : ''}, ${number(totals.forecast)} forecast requests.`;
+}
+
+async function renderAccuracy(run, signal) {
+  const scope = `${boroughNames[state.borough]} · ${state.category ? categoryNames[state.category] : 'All request types'}`;
+  $('.outlook-accuracy-scope').textContent = scope;
+  const selected = checkedError(run, state.borough, state.category);
+  const fraction = value => value == null ? 'N/A' : `${(value * 100).toFixed(1)}%`;
+  const signed = value => `${value > 0 ? '+' : ''}${number(value)}`;
+  $('.outlook-selected-error').replaceChildren(make('span', `${dateLabel(run.target_date)} · selected publication`),
+    make('strong', selected ? `${signed(selected.delta)} requests${selected.fraction == null ? '' : ` (${selected.fraction > 0 ? '+' : ''}${fraction(selected.fraction)})`}` : 'Awaiting checked observations'),
+    make('p', selected ? `${number(selected.forecast)} forecast · ${number(selected.observed)} observed. ${selected.delta > 0 ? 'Forecast above' : selected.delta < 0 ? 'Forecast below' : 'Forecast equals'} the observed total. Group WAPE: ${fraction(selected.wape)}.` : 'Provisional counts are not used to score the forecast.'));
+  $('.outlook-accuracy-summary').textContent = 'Loading checked forecast history…';
+  $('.outlook-accuracy-days').replaceChildren();
+  const query = new URLSearchParams({borough:state.borough, category:state.category,
+    mapping:categoriesForRun(run).some(c=>c.key==='HEAT/HOT WATER')?'heat':'legacy'});
+  const key = query.toString();
+  try {
+    const record = cachedAccuracy.get(key) || await getJSON(`/api/forecast-accuracy?${query}`, signal);
+    signal.throwIfAborted();cachedAccuracy.set(key,record);
+    const nodes=[];
+    if (record.days) {
+      const cards=make('div',null,'outlook-accuracy-metrics');
+      for (const [label,value] of [['Checked days',number(record.days)],['Group WAPE',fraction(record.wape)],['MAE per group',`${decimal(record.mae)} requests`]]) {
+        const card=make('div');card.append(make('span',label),make('strong',value));cards.append(card);
+      }
+      nodes.push(cards,make('p',`${dateLabel(record.from)} to ${dateLabel(record.through)}. ${record.days < 28 ? 'Early results: fewer than 28 checked days. ' : ''}${record.pending_days} dates still awaiting complete checked counts.${record.excluded_days ? ` ${record.excluded_days} dates use a different category coverage or do not include this type.` : ''}`));
+      const recent=record.daily.slice(-7).reverse();
+      const max=Math.max(...recent.map(day=>Math.abs(day.total_error)),1);
+      $('.outlook-accuracy-days').replaceChildren(...recent.map(day=>{
+        const button=make('button',null,'outlook-accuracy-day');button.type='button';
+        button.append(make('span',shortDate(day.date)),make('strong',`${signed(day.total_error)} requests`));
+        const bar=make('i');bar.setAttribute('aria-hidden','true');bar.style.setProperty('--error-width',`${Math.abs(day.total_error)/max*100}%`);button.append(bar);
+        button.setAttribute('aria-label',`${dateLabel(day.date)}, forecast minus observed: ${signed(day.total_error)} requests. Open forecast.`);
+        button.onclick=()=>navigate({mode:'history',date:day.date,version:day.run_id});return button;
+      }));
+      nodes.push(make('p','Recent checked dates · forecast minus observed. Select a date to inspect it.'));
+    } else nodes.push(make('p','No complete checked days are available for this selection yet.'));
+    $('.outlook-accuracy-summary').replaceChildren(...nodes);
+  } catch (error) {
+    if (signal.aborted) return;
+    $('.outlook-accuracy-summary').textContent='The track record could not be loaded. The selected forecast remains available.';
+    const retry=make('button','Retry accuracy');retry.type='button';retry.onclick=()=>renderAccuracy(run,signal);
+    $('.outlook-accuracy-summary').append(retry);
+  }
 }
 
 async function loadView() {
@@ -310,7 +364,7 @@ async function loadView() {
     $('.outlook-publication').hidden = false;
     $('.outlook-next-date').textContent = forecastDateLabel(calendar.tomorrow);
     $('.outlook-next-date').dateTime = calendar.tomorrow;
-    $('.outlook-next-schedule').textContent = `Scheduled data collection: ${dateLabel(calendar.today)} at 10:00 a.m. New York time.`;
+    $('.outlook-next-schedule').textContent = 'Collection starts today at 10:00 a.m. New York time.';
   }
   $('.outlook-view').hidden = true;
   if (!metadata) {
@@ -330,6 +384,7 @@ async function loadView() {
     const needsHistory = state.mode === 'tomorrow';
     render(run, [], needsHistory ? 'loading' : 'ready');
     statusMessage('');
+    if (!needsHistory) await renderAccuracy(run, request.signal);
     if (needsHistory) {
       try {
         const comparisons = await findComparisons(calendar, run, state.borough, loadRun, request.signal, state.category);
@@ -352,7 +407,7 @@ async function loadView() {
 }
 
 function invalidateCalendar() {
-  activeRequest?.abort();calendar = null;cachedRuns = new Map();
+  activeRequest?.abort();calendar = null;cachedRuns = new Map();cachedAccuracy = new Map();
   clearTimeout(midnightTimer);renderControls();
   $('.outlook-view').hidden = true;$('.outlook-publication').hidden = true;root.setAttribute('aria-busy', 'false');
 }
@@ -365,7 +420,7 @@ async function refreshCalendar() {
     const result = await getJSON('/api/forecast-calendar', request.signal);
     if (request.signal.aborted) return;
     if (!Number.isFinite(Date.parse(result.refresh_at))) throw new Error('The calendar expiry is unavailable.');
-    calendar = result;cachedRuns = new Map();lastRefresh = Date.now();
+    calendar = result;cachedRuns = new Map();cachedAccuracy = new Map();lastRefresh = Date.now();
     if (calendarExpired()) throw new Error('The calendar has expired.');
     clearTimeout(midnightTimer);
     midnightTimer = setTimeout(() => {

@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from analytics.diagnostics import QuantDiagnostics
+from analytics.uncertainty import build_error_range
 from analytics.stability import StabilityManager
 from models.budget import bounded, fit_model
 from models.selection import ModelSelector
@@ -157,6 +158,9 @@ class Predictor:
                       "selection_run_id": metadata["selection_run_id"], "selected_model": selection["selected_model"],
                       "selection_reason": selection["selection_reason"], "forecast_rows": len(rows), "rounding_policy": ROUNDING_POLICY,
                       "forecast_total": sum(r["y_pred"] for r in rows),
+                      "category_keys": cfg.categories + ["OTHER"],
+                      "borough_keys": sorted({area for area, _ in cfg.groups}),
+                      "category_mapping_version": cfg.category_mapping_version,
                       "data_through_date": dataset["data_through_date"], **temporal}
             result = {"_id": run_id, "run_id": run_id, "status": "completed", "parameters": parameters,
                       "issued_at": issued_at, "completed_at": utcnow(), "target_date": context["target_date"],
@@ -178,6 +182,7 @@ class Predictor:
         candidates = candidate_names(cfg)
         folds, holdout = date_folds(panel, cfg)
         reports = []
+        holdout_records = []
         if folds:
             evaluation_dates = [d for fold in folds for d in fold]
             for name in candidates:
@@ -235,6 +240,7 @@ class Predictor:
                     "feature_importance": getattr(model, "feature_importance", {}),
                     "scope": "one_shared_model_for_all_groups"}
         metadata["composition"] = {"scope": "global_panel", "component": winner, "groups": len(cfg.groups)}
+        metadata["error_range"] = build_error_range(holdout_records, cfg.groups, cfg.maturity_days + 1)
 
         restored = load_model(metadata, cfg)
         if not np.allclose(model.predict(panel, context["target_date"], dataset["data_through_date"]),

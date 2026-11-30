@@ -16,6 +16,7 @@ from load.mongo_client import MongoDBHandler
 from analytics.diagnostics import metrics
 from pipeline.common import load_config
 from presentation.model_audit import get_model_audit
+from presentation.accuracy import BOROUGHS, LEGACY_CATEGORIES, get_accuracy
 
 
 def get_results(db, run_id=None, offset=0, limit=20):
@@ -82,7 +83,8 @@ def make_handler(store):
               "/calendar.mjs": ("calendar.mjs", "text/javascript; charset=utf-8"),
               "/routes.mjs": ("routes.mjs", "text/javascript; charset=utf-8"),
               "/model-details.mjs": ("model-details.mjs", "text/javascript; charset=utf-8"),
-              "/category-icons.mjs": ("category-icons.mjs", "text/javascript; charset=utf-8")}
+              "/category-icons.mjs": ("category-icons.mjs", "text/javascript; charset=utf-8"),
+              "/forecast-context.mjs": ("forecast-context.mjs", "text/javascript; charset=utf-8")}
 
     class Handler(BaseHTTPRequestHandler):
         def respond(self, status, body, content_type):
@@ -108,6 +110,15 @@ def make_handler(store):
                     self.respond(200, (Path(__file__).parent / name).read_text(encoding="utf-8"), content_type)
                 elif parsed.path == "/api/forecast-calendar":
                     result = get_calendar(store.db, business_timezone=store.config.business_timezone)
+                    self.respond(200, json.dumps(result, default=str), "application/json")
+                elif parsed.path == "/api/forecast-accuracy":
+                    params = parse_qs(parsed.query)
+                    borough, category = params.get("borough", [""])[0], params.get("category", [""])[0]
+                    if borough not in ["", *BOROUGHS] or category not in ["", *LEGACY_CATEGORIES, "HEAT/HOT WATER"]:
+                        raise ValueError("Invalid accuracy scope")
+                    keys = LEGACY_CATEGORIES + (["HEAT/HOT WATER"] if params.get("mapping") == ["heat"] else [])
+                    today = datetime.now(ZoneInfo(store.config.business_timezone)).date().isoformat()
+                    result = get_accuracy(store.db, today, borough, category, keys, store.config.business_timezone)
                     self.respond(200, json.dumps(result, default=str), "application/json")
                 elif parsed.path == "/api/prediction-results":
                     params = parse_qs(parsed.query)
