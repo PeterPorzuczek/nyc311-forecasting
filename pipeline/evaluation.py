@@ -1,5 +1,6 @@
 from analytics.diagnostics import metrics
 from pipeline.common import ConfigError, digest, utcnow
+from pipeline.category_labels import combine_label
 
 
 def evaluate(handler, forecast_run_id=None, dataset_id=None, max_runs=100):
@@ -14,13 +15,19 @@ def evaluate(handler, forecast_run_id=None, dataset_id=None, max_runs=100):
     runs = list(db.prediction_results.find(query).sort("issued_at", -1).limit(max_runs))
     if forecast_run_id and not runs:
         raise ConfigError("Forecast run is not completed")
+    dataset_categories = dataset.get("category_keys") or db.daily_counts.distinct(
+        "complaint_type_group", {"dataset_id": dataset["dataset_id"]})
     evaluated, skipped, provisional = 0, 0, 0
     actual, predicted = [], []
     with handler.lease("evaluation") as lease:
         for run in runs:
-            for forecast in db.forecasts.find({"forecast_run_id": run["run_id"]}):
-                label = db.daily_counts.find_one({"dataset_id": dataset["dataset_id"], "date": forecast["target_date"],
-                    "borough": forecast["borough"], "complaint_type_group": forecast["complaint_type_group"]})
+            forecasts = list(db.forecasts.find({"forecast_run_id": run["run_id"]}))
+            forecast_categories = run.get("category_keys") or sorted({f["complaint_type_group"] for f in forecasts})
+            labels = list(db.daily_counts.find({"dataset_id": dataset["dataset_id"],
+                                               "date": {"$in": sorted({f["target_date"] for f in forecasts})}}))
+            for forecast in forecasts:
+                label = combine_label([r for r in labels if r["borough"] == forecast["borough"] and r["date"] == forecast["target_date"]],
+                                      forecast["complaint_type_group"], forecast_categories, dataset_categories)
                 if not label:
                     skipped += 1
                     continue

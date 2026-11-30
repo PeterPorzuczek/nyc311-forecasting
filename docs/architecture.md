@@ -101,12 +101,24 @@ integer forecasts. The city total sums those rows. MAE/WAPE may be fractional.
 
 Models record artifact hashes and library, feature, configuration and code versions.
 The actual target forecast must survive a model-file serialization roundtrip before
-publication. Models, run metadata and 36 forecast documents are stored separately.
+publication. Models, run metadata and one forecast document per configured group are
+stored separately (36 in the original mapping, 42 with the production heat/hot-water split).
 Completed status appears only after all writes and checks of application/MongoDB clocks
 before the target's local midnight. Readers expose only completed runs.
 
 Evaluation appends versioned results once mature labels exist. It does not modify
 the original forecast. Repeating a write does not duplicate evaluations.
+Dataset manifests and new publications record their category keys. When evaluating an
+older OTHER forecast against expanded labels, the evaluator sums OTHER with the newly
+separated types, and admits that sum only if every component is mature. A coarser label
+dataset cannot score an expanded forecast. Snapshots remap categories from the original
+source payload, including unchanged requests already present in `raw_current`.
+
+Presentation accuracy reads only bounded recent publication, forecast and evaluation
+collections, not raw source records. It selects one prospective version per target date
+and requires complete checked scope coverage. Model metadata can also contain descriptive
+holdout-error summaries for every display scope; these are separate from actual future
+forecast evaluations and do not claim calibrated prediction coverage.
 
 ## Resume and durability
 

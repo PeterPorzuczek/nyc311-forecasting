@@ -1,5 +1,5 @@
 import { features } from './boroughs.mjs';
-import { boroughNames, categories, measure } from './map-model.mjs';
+import { boroughNames, categories, categoriesForRun, measure } from './map-model.mjs';
 import { categoryIcon, categoryLabel } from './category-icons.mjs';
 
 const number = n => n == null ? 'N/A' : n.toLocaleString('en-US');
@@ -12,7 +12,7 @@ const svgNode = (tag, attributes = {}) => {
 
 export function mountForecastMap(root, { onBorough, onCategory }) {
   root.innerHTML = `
-    <header class="at-date"><span>FORECAST FOR TOMORROW</span><h1><time class="at-date-label"></time></h1><p>Expected NYC 311 service requests, one day ahead.</p></header>
+    <header class="at-date"><span>FORECAST FOR TOMORROW</span><h1><time class="at-date-label"></time></h1><div class="at-headline-count"></div><div class="at-headline-unit"></div><div class="at-headline-range"></div><p class="at-date-context"></p><details class="at-range-details"><summary>How to read this estimate</summary><p class="at-range-note"></p></details></header>
     <section class="at-explorer" aria-label="Geographic forecast and request types">
       <div class="at-mapbar"><div><h3>Where to expect requests</h3><p class="at-active-filter"></p></div><button type="button" class="at-back" hidden>← All NYC</button></div>
       <div class="at-filter-row"><div class="at-filter-controls"><label class="at-location-label">Location<select class="at-location-select" aria-label="Map location"></select></label><label class="at-type-label">Request type<span class="at-type-control"><span class="at-type-icon"></span><select class="at-type-select" aria-label="Request type"><option value="">All request types</option></select></span></label></div><div class="at-filter-total"><span>Selected type · all NYC</span><strong class="at-city-count"></strong><span>forecast requests</span></div></div>
@@ -26,7 +26,7 @@ export function mountForecastMap(root, { onBorough, onCategory }) {
           <div class="at-map-legend"><span>Circle area = forecast requests</span><span>Borough totals, not street locations</span><span class="at-observed-legend" hidden>Borough labels and category rows show observed counts only after acceptance for model evaluation.</span></div>
         </div>
         <div class="at-summary"><h3 class="at-place"></h3><p class="at-measure-name"></p><div class="at-total"></div><p class="at-total-unit">forecast requests</p><p class="at-observed-total" hidden><span>Observed · checked</span><b></b></p><p class="at-share"></p></div>
-        <div class="at-mix"><div class="at-mix-header"><h3>What makes up the forecast</h3><button type="button" class="at-all" hidden>All categories</button></div><div class="at-categories"></div><p class="at-category-note"></p></div>
+        <div class="at-mix"><div class="at-mix-header"><h3>What makes up the forecast</h3><button type="button" class="at-all" hidden>All categories</button></div><div class="at-categories"></div><p class="at-category-note"></p><p class="at-other-note"></p></div>
       </div>
       <div class="at-comparison"><span class="at-reference-label"></span><strong class="at-reference-value"></strong><span class="at-reference-note"></span></div>
     </section>
@@ -133,7 +133,8 @@ export function mountForecastMap(root, { onBorough, onCategory }) {
   return { resize: () => renderMap(), update(options) {
     const animate = current && (current.borough !== options.borough || current.category !== options.category);
     current = options;
-    const { run, borough, category, dateLabel, issuedLabel, referenceLabel, referenceValue, comparisonNote, dateContext, mode = 'tomorrow' } = options;
+    const { run, borough, category, dateLabel, issuedLabel, referenceLabel, referenceValue, comparisonNote, dateContext,
+      heading, rangeText, rangeNote, mode = 'tomorrow' } = options;
     const observed = (place, type = category) => mode !== 'tomorrow' ? measure(run, place, type, 'observed_count') : null;
     const zoomed = !category && features.some(feature => feature.key === borough);
     const visibleFeatures = zoomed ? features.filter(feature => feature.key === borough) : features;
@@ -143,12 +144,21 @@ export function mountForecastMap(root, { onBorough, onCategory }) {
     $('.at-observed-legend').hidden = !(hasObserved || hasCategoryObserved || observed('UNKNOWN') != null);
     $('.at-date').hidden = mode === 'history';
     root.classList.toggle('is-previous', mode === 'previous');
-    $('.at-date > span').textContent = mode === 'previous' ? 'PREVIOUS FORECAST' : 'FORECAST FOR TOMORROW';
-    $('.at-date > p').textContent = mode === 'previous' ? dateContext : 'Expected NYC 311 service requests, one day ahead.';
+    $('.at-date > span').textContent = heading;
+    $('.at-date-context').textContent = mode === 'previous' ? dateContext : 'Expected NYC 311 service requests, one day ahead.';
     $('.at-mapbar h3').textContent = mode !== 'tomorrow' ? hasObserved ? 'Forecast & observed by borough' : 'Forecast by borough' : 'Where to expect requests';
     $('.at-mix-header h3').textContent = hasCategoryObserved ? 'Forecast & observed by category' : 'What makes up the forecast';
     const selectedCategory = categories.find(item => item.key === category), name = selectedCategory?.name || 'All requests';
     const total = measure(run, borough, category), city = measure(run, '', category), scope = measure(run, borough);
+    $('.at-headline-count').textContent = number(total);
+    $('.at-headline-unit').textContent = `${name.toLowerCase()} forecast · ${boroughNames[borough]}`;
+    $('.at-headline-range').textContent = rangeText;
+    $('.at-range-note').textContent = rangeNote;
+    const available = categoriesForRun(run).map(c => c.key);
+    for (const option of $('.at-type-select').options) {
+      option.hidden = !!option.value && !available.includes(option.value) && option.value !== category;
+      option.disabled = !!option.value && !available.includes(option.value) && option.value !== category;
+    }
     root.style.setProperty('--at-measure', selectedCategory ? `var(--at-${selectedCategory.color})` : 'var(--at-blue)');
     $('.at-date-label').textContent = dateLabel;$('.at-date-label').dateTime = run.target_date;
     $('.at-issued').textContent = issuedLabel;
@@ -172,6 +182,7 @@ export function mountForecastMap(root, { onBorough, onCategory }) {
     }
     for (const item of categories) {
       const button = categoryNodes.get(item.key), value = measure(run, borough, item.key), active = category === item.key;
+      button.hidden = !available.includes(item.key);
       button.querySelector('.at-cat-value').textContent = number(value);
       const checked = observed(borough, item.key), observedNode = button.querySelector('.at-cat-observed');
       observedNode.hidden = checked == null;observedNode.textContent = checked == null ? '' : `Observed ${number(checked)}`;
@@ -188,9 +199,13 @@ export function mountForecastMap(root, { onBorough, onCategory }) {
       label.querySelector('.at-map-prediction small').hidden = checked == null;
       label.setAttribute('aria-label', `Select ${feature.name}, ${value == null ? 'unavailable' : number(value)} forecast ${name.toLowerCase()}${checked == null ? '' : `, ${number(checked)} checked observed requests`}`);
     }
-    $('.at-category-note').textContent = selectedCategory && total != null && scope
+    $('.at-category-note').textContent = category && !available.includes(category)
+      ? 'Heat / hot water was included in Other requests for this publication; no separate forecast is available.'
+      : selectedCategory && total != null && scope
       ? `${name}: ${percent(total / scope)} of ${boroughNames[borough]}'s forecast.` : 'Select a category to compare boroughs on the map.';
     const unknown = measure(run, 'UNKNOWN', category);
+    const other = measure(run, borough, 'OTHER');
+    $('.at-other-note').textContent = `${scope && other != null ? `Other requests: ${percent(other / scope)} of this location’s forecast. ` : ''}${available.includes('HEAT/HOT WATER') ? 'Heat and hot water are shown separately; Other combines the remaining request types.' : 'This publication includes heat and hot water in Other requests.'}`;
     $('.at-unknown').textContent = unknown == null ? 'Unknown-borough counts unavailable · outside the map'
       : `${number(unknown)} forecast requests without a borough · outside the map`;
     if (observed('UNKNOWN') != null) $('.at-unknown').textContent += ` · Observed ${number(observed('UNKNOWN'))} (checked)`;

@@ -15,17 +15,18 @@
   <div class="outlook-publication-kicker"><span>Next forecast</span><span>Awaiting publication</span></div>
   <h2 id="outlook-next-date"><time class="outlook-next-date"></time></h2>
   <p class="outlook-next-schedule"></p>
-  <p class="outlook-publication-detail">Recent daily runs took about an hour. Publication follows successful checks; timing can vary.</p>
-  <div class="outlook-publication-actions"><span>Checks for new forecasts automatically.</span><button type="button" class="outlook-publication-refresh">Check for update</button></div>
+  <details class="outlook-publication-timing"><summary>Publication timing</summary><p class="outlook-publication-detail">Recent daily runs took about an hour. Publication follows successful checks; timing can vary.</p>
+  <div class="outlook-publication-actions"><span>Checks for new forecasts automatically.</span><button type="button" class="outlook-publication-refresh">Check for update</button></div></details>
 </section>
 <section class="outlook-view" hidden>
 <div class="outlook-tomorrow-map"><section id="forecast-map" aria-label="Tomorrow forecast map" hidden></section></div>
 <div class="outlook-classic">
 <section class="outlook-hero" aria-label="Selected forecast summary">
-  <div><div class="outlook-kicker"><strong class="outlook-period">TOMORROW</strong><span class="outlook-date-label"></span></div><div class="outlook-total"></div><div class="outlook-total-label"></div><div class="outlook-issued"></div></div>
+  <div><div class="outlook-kicker"><strong class="outlook-period">TOMORROW</strong><span class="outlook-date-label"></span></div><div class="outlook-total"></div><div class="outlook-total-label"></div><p class="outlook-range"></p><details class="outlook-range-details"><summary>How to read this estimate</summary><p class="outlook-range-note"></p></details><div class="outlook-issued"></div></div>
   <div class="outlook-context"><p class="outlook-context-label"></p><div class="outlook-context-value"></div><p class="outlook-context-note"></p></div>
 </section>
 <p class="outlook-status"></p>
+<section class="outlook-accuracy" aria-labelledby="outlook-accuracy-title"><h2 id="outlook-accuracy-title">Forecast accuracy</h2><p class="outlook-accuracy-scope"></p><div class="outlook-selected-error"></div><h3>Track record</h3><div class="outlook-accuracy-summary" role="status"></div><div class="outlook-accuracy-days"></div><details class="outlook-accuracy-method"><summary>How accuracy is measured</summary><p>Only checked observations enter these figures. The track record uses the latest production forecast published before each target day, once per date, within the last 90 calendar days. Filters apply to both the forecast and observations.</p><p>Total difference compares summed counts and can hide errors that cancel out. WAPE adds absolute errors across borough/category rows and divides by their observed requests. MAE is the average absolute error per row. Percentages are unavailable when observed counts are zero. Other requests is compared only across publications with the same category coverage.</p></details></section>
 <details class="outlook-history-map" hidden><summary class="outlook-history-map-title">Forecast map</summary></details>
 <div class="outlook-section-head"><h3>Requests by category</h3><span class="outlook-scope"></span><button type="button" class="outlook-category-reset" hidden></button></div>
 <div class="outlook-category-panel"><table role="table" aria-label="Forecast requests by category"><thead role="rowgroup"></thead><tbody role="rowgroup"></tbody></table></div>
@@ -46,7 +47,7 @@
       <dt>Forecast</dt><dd>The model’s expected request count for the selected date, using earlier data.</dd>
       <dt>Observed</dt><dd>Requests recorded in the source for that date. Late records and revisions can change the total.</dd>
       <dt>Checked observations</dt><dd>Source counts accepted for model evaluation after repeat collection, completeness and stability checks.</dd>
-      <dt>Other requests &amp; unknown boroughs</dt><dd>Five complaint types are shown separately; all remaining types form Other requests. Records without a recognised borough remain in the city total as Unknown borough.</dd>
+      <dt>Other requests &amp; unknown boroughs</dt><dd>Named complaint types are shown separately; all remaining types form Other requests. In older publications, heat and hot water are included in Other requests. Records without a recognised borough remain in the city total as Unknown borough.</dd>
     </dl></details>
   </div>
   <div class="outlook-data-source">

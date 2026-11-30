@@ -2,6 +2,7 @@ import { categories } from './map-model.mjs';
 
 // Local, decorative SVGs: the adjacent text always supplies the accessible name.
 const paths = {
+  'HEAT/HOT WATER': 'M9 3v11a4 4 0 1 0 6 0V3a3 3 0 0 0-6 0ZM12 9v8m6-12h3m-3 4h2M4 5c-2 2 2 3 0 5',
   'Illegal Parking': 'M5 10l2-5h10l2 5M5 10h14a2 2 0 0 1 2 2v6H3v-6a2 2 0 0 1 2-2ZM5 18v2m14-2v2M7 14h1m8 0h1',
   'Blocked Driveway': 'M3 10V6l9-4 9 4v4M6 10V7h12v3M3 14h18v5H3zM5 14l4 5m2-5 4 5m2-5 4 5M6 19v3m12-3v3',
   'Noise - Residential': 'M2 11l7-6 7 6M4 10v10h10V10M7 20v-6h4v6M18 10a6 6 0 0 1 0 6m3-9a10 10 0 0 1 0 12',
