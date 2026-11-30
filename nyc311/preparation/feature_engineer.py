@@ -63,7 +63,7 @@ class FeatureEngineer:
             row["last_available_count"] = next(reversed(values.values())) if values else np.nan
             row["effective_horizon"] = (target - through).days
             row["data_staleness"] = (target - through).days - 1
-            if self.cfg.feature_schema_version == "nyc311-features-v3":
+            if self.cfg.feature_schema_version in ("nyc311-features-v3", "event-count-features-v3"):
                 same8 = [y for d, y in values.items() if day(d).weekday() == target.weekday()][-8:]
                 same4 = same8[-4:]
                 row.update(series_id=area + "|" + cat, weekday_category=str(target.weekday()))

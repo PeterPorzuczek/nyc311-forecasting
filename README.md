@@ -10,6 +10,11 @@ reuse with software project events. It has archived inputs, explicit completenes
 UTC dates and no US holidays. [Related tools](docs/RELATED_TOOLS.md) explain the scope.
 The application CI exercises a real isolated MongoDB, including process restart.
 
+The [review extension](docs/REVIEW_COMPARISONS.md) adds an optional 28 day level
+baseline, paired uncertainty estimates and label categories across ten repositories.
+It explicitly distinguishes experiments designed after review from untouched
+holdouts. The production NYC model set remains unchanged.
+
 Start with [setup and execution](#setup-and-execution) to run the NYC application.
 Use [another event dataset](docs/ADAPTING_DATA.md) for an isolated CSV experiment
 and a guide to the changes needed for a new live source. The

@@ -11,6 +11,8 @@ import time
 import requests
 
 from event_forecast.panel import dates
+from event_forecast.github_categories import category_names, classify_issue
+from event_forecast.config import experiment_config
 
 
 class GitHubClient:
@@ -21,7 +23,7 @@ class GitHubClient:
         if token:
             self.session.headers["Authorization"] = "Bearer " + token
         self.previous_request = 0.0
-        self.interval = 2.2 if token else 6.2
+        self.interval = 3.2 if token else 6.2
 
     def __call__(self, endpoint, params):
         for attempt in range(4):
@@ -57,7 +59,8 @@ def month_ranges(start, end):
         value = stop + timedelta(days=1)
 
 
-def export_issues(repositories, start_date, end_date, output, request=None):
+def export_issues(repositories, start_date, end_date, output, request=None, category_policy=None, experiment_options=None):
+    categories = category_names(category_policy)
     calendar = list(dates(start_date, end_date))
     if not calendar or date.fromisoformat(end_date) >= datetime.now(timezone.utc).date():
         raise ValueError("Export requires an ordered, past UTC date range")
@@ -70,6 +73,7 @@ def export_issues(repositories, start_date, end_date, output, request=None):
     request = request or GitHubClient()
     started = datetime.now(timezone.utc).isoformat()
     events, partitions, identities = [], [], set()
+    label_snapshots = []
 
     def partition(repository, start, end):
         query = f"repo:{repository} is:issue created:{start}..{end}"
@@ -114,7 +118,10 @@ def export_issues(repositories, start_date, end_date, output, request=None):
                 if key in identities:
                     raise ValueError("Duplicate issue across export pages")
                 identities.add(key)
-                found.append({"event_id": key, "created_at": created, "area": repository, "category": "issue"})
+                category, labels = classify_issue(item, category_policy)
+                found.append({"event_id": key, "created_at": created, "area": repository, "category": category})
+                if category_policy is not None:
+                    label_snapshots.append({'event_id': key, 'labels': json.dumps(labels, ensure_ascii=False)})
         check = request("search/issues", {**params, "per_page": 1, "page": 1})
         if check.get("incomplete_results") is not False or check.get("total_count") != total:
             raise ValueError("GitHub count changed after pagination")
@@ -137,13 +144,15 @@ def export_issues(repositories, start_date, end_date, output, request=None):
         writer.writerows(events)
     coverage = {"data_kind": "real_github_issues", "timezone": "UTC", "holiday_calendar": "none",
                 "start_date": start_date, "end_date": end_date, "areas": repositories,
-                "categories": ["issue"], "groups": [[name, "issue"] for name in repositories],
+                "categories": categories, "groups": [[name, category] for name in repositories for category in categories],
                 "complete_dates": calendar,
                 "completeness_scope": "All public issues returned by the checked search queries at extraction time",
                 "experiment": {"folds": 2, "fold_days": 14, "holdout_days": 14,
                                "catboost_iterations": 100, "catboost_depth": 4, "catboost_loss": "MAE",
                                "catboost_feature_set": "seasonal", "catboost_offset": True,
-                               "feature_schema_version": "nyc311-features-v3"}}
+                               "feature_schema_version": "event-count-features-v3"}}
+    coverage['experiment'].update(experiment_options or {})
+    experiment_config(coverage)
     coverage_path = output / "coverage.json"
     coverage_bytes = (json.dumps(coverage, indent=2) + "\n").encode()
     manifest = {"schema_version": "github-event-export-v1", "started_at": started,
@@ -155,6 +164,14 @@ def export_issues(repositories, start_date, end_date, output, request=None):
                                 "Deleted, transferred or unindexed issues can change a future export",
                                 "Equal counts do not prove an immutable source",
                                 "No issue titles, bodies, authors or comments are retained"]}
+    if category_policy is not None:
+        labels_path = output / 'labels.csv'
+        with labels_path.open('w', encoding='utf-8', newline='') as stream:
+            writer = csv.DictWriter(stream, fieldnames=['event_id', 'labels'], lineterminator='\n')
+            writer.writeheader()
+            writer.writerows(sorted(label_snapshots, key=lambda row: row['event_id']))
+        manifest.update(category_policy=category_policy, labels_sha256=hashlib.sha256(labels_path.read_bytes()).hexdigest())
+        manifest['limitations'].append('Categories use labels at extraction time, not labels known at issue creation or forecast time')
     (output / "fetch_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     coverage_path.write_bytes(coverage_bytes)
     return manifest
@@ -166,8 +183,12 @@ def main(argv=None):
     parser.add_argument("--start", required=True)
     parser.add_argument("--end", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--category-policy", type=Path)
+    parser.add_argument("--experiment-config", type=Path)
     args = parser.parse_args(argv)
-    report = export_issues(args.repository, args.start, args.end, args.output)
+    policy = json.loads(args.category_policy.read_text(encoding='utf-8')) if args.category_policy else None
+    experiment = json.loads(args.experiment_config.read_text(encoding='utf-8')) if args.experiment_config else None
+    report = export_issues(args.repository, args.start, args.end, args.output, category_policy=policy, experiment_options=experiment)
     print(json.dumps({"events": report["events"], "output": str(args.output)}))
     return 0
 

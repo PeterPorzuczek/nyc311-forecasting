@@ -1,0 +1,17 @@
+{
+  "categories": [
+    {
+      "name": "bug",
+      "labels": ["bug", "type-bug", "type-bug-wrong", "00 - Bug", "defect", "status: confirmed bug", ":bug: Bug"]
+    },
+    {
+      "name": "enhancement",
+      "labels": ["enhancement", "type-feature", "01 - Enhancement", "New Feature", "Major Feature", ":pray: Feature request", ":baby: type: New feature", ":fast_forward: type: Enhancement"]
+    },
+    {
+      "name": "docs",
+      "labels": ["docs", "documentation", "04 - Documentation", "component: documentation", "topic-documentation", "CZI: Documentation", "Documentation: API", "Documentation: build", "Documentation: devdocs", "Documentation: examples", "Documentation: plot types", "Documentation: tags", "Documentation: tutorials", "Documentation: user guide", "Documentation: website", ":page_facing_up: type: Documentation"]
+    }
+  ],
+  "fallback": "other"
+}

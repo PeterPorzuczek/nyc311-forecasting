@@ -1,0 +1,13 @@
+{
+  "folds": 2,
+  "fold_days": 14,
+  "holdout_days": 14,
+  "maturity_days": 2,
+  "catboost_iterations": 100,
+  "catboost_depth": 4,
+  "catboost_loss": "MAE",
+  "catboost_feature_set": "seasonal",
+  "catboost_offset": true,
+  "feature_schema_version": "event-count-features-v3",
+  "extra_baselines": ["rolling_mean28"]
+}

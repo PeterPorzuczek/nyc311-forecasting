@@ -1,0 +1,551 @@
+{
+  "schema_version": "github-event-export-v1",
+  "started_at": "2026-11-30T23:25:08.773010+00:00",
+  "finished_at": "2026-11-30T23:33:26.603349+00:00",
+  "events": 4810,
+  "endpoint": "https://api.github.com/search/issues",
+  "api_version": "2022-11-28",
+  "partitions": [
+    {
+      "repository": "python/cpython",
+      "query": "repo:python/cpython is:issue created:2026-05-01..2026-05-31",
+      "api_total": 370,
+      "unique_events": 370,
+      "pages": 4,
+      "count_rechecked": true
+    },
+    {
+      "repository": "python/cpython",
+      "query": "repo:python/cpython is:issue created:2026-06-01..2026-06-30",
+      "api_total": 436,
+      "unique_events": 436,
+      "pages": 5,
+      "count_rechecked": true
+    },
+    {
+      "repository": "python/cpython",
+      "query": "repo:python/cpython is:issue created:2026-07-01..2026-07-31",
+      "api_total": 489,
+      "unique_events": 489,
+      "pages": 5,
+      "count_rechecked": true
+    },
+    {
+      "repository": "python/cpython",
+      "query": "repo:python/cpython is:issue created:2026-08-01..2026-08-31",
+      "api_total": 421,
+      "unique_events": 421,
+      "pages": 5,
+      "count_rechecked": true
+    },
+    {
+      "repository": "python/cpython",
+      "query": "repo:python/cpython is:issue created:2026-09-01..2026-09-30",
+      "api_total": 400,
+      "unique_events": 400,
+      "pages": 4,
+      "count_rechecked": true
+    },
+    {
+      "repository": "python/cpython",
+      "query": "repo:python/cpython is:issue created:2026-10-01..2026-10-31",
+      "api_total": 692,
+      "unique_events": 692,
+      "pages": 7,
+      "count_rechecked": true
+    },
+    {
+      "repository": "pandas-dev/pandas",
+      "query": "repo:pandas-dev/pandas is:issue created:2026-05-01..2026-05-31",
+      "api_total": 32,
+      "unique_events": 32,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "pandas-dev/pandas",
+      "query": "repo:pandas-dev/pandas is:issue created:2026-06-01..2026-06-30",
+      "api_total": 55,
+      "unique_events": 55,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "pandas-dev/pandas",
+      "query": "repo:pandas-dev/pandas is:issue created:2026-07-01..2026-07-31",
+      "api_total": 91,
+      "unique_events": 91,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "pandas-dev/pandas",
+      "query": "repo:pandas-dev/pandas is:issue created:2026-08-01..2026-08-31",
+      "api_total": 57,
+      "unique_events": 57,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "pandas-dev/pandas",
+      "query": "repo:pandas-dev/pandas is:issue created:2026-09-01..2026-09-30",
+      "api_total": 73,
+      "unique_events": 73,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "pandas-dev/pandas",
+      "query": "repo:pandas-dev/pandas is:issue created:2026-10-01..2026-10-31",
+      "api_total": 89,
+      "unique_events": 89,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "numpy/numpy",
+      "query": "repo:numpy/numpy is:issue created:2026-05-01..2026-05-31",
+      "api_total": 30,
+      "unique_events": 30,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "numpy/numpy",
+      "query": "repo:numpy/numpy is:issue created:2026-06-01..2026-06-30",
+      "api_total": 45,
+      "unique_events": 45,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "numpy/numpy",
+      "query": "repo:numpy/numpy is:issue created:2026-07-01..2026-07-31",
+      "api_total": 56,
+      "unique_events": 56,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "numpy/numpy",
+      "query": "repo:numpy/numpy is:issue created:2026-08-01..2026-08-31",
+      "api_total": 43,
+      "unique_events": 43,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "numpy/numpy",
+      "query": "repo:numpy/numpy is:issue created:2026-09-01..2026-09-30",
+      "api_total": 44,
+      "unique_events": 44,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "numpy/numpy",
+      "query": "repo:numpy/numpy is:issue created:2026-10-01..2026-10-31",
+      "api_total": 39,
+      "unique_events": 39,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "scipy/scipy",
+      "query": "repo:scipy/scipy is:issue created:2026-05-01..2026-05-31",
+      "api_total": 28,
+      "unique_events": 28,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "scipy/scipy",
+      "query": "repo:scipy/scipy is:issue created:2026-06-01..2026-06-30",
+      "api_total": 56,
+      "unique_events": 56,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "scipy/scipy",
+      "query": "repo:scipy/scipy is:issue created:2026-07-01..2026-07-31",
+      "api_total": 43,
+      "unique_events": 43,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "scipy/scipy",
+      "query": "repo:scipy/scipy is:issue created:2026-08-01..2026-08-31",
+      "api_total": 66,
+      "unique_events": 66,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "scipy/scipy",
+      "query": "repo:scipy/scipy is:issue created:2026-09-01..2026-09-30",
+      "api_total": 56,
+      "unique_events": 56,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "scipy/scipy",
+      "query": "repo:scipy/scipy is:issue created:2026-10-01..2026-10-31",
+      "api_total": 66,
+      "unique_events": 66,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "scikit-learn/scikit-learn",
+      "query": "repo:scikit-learn/scikit-learn is:issue created:2026-05-01..2026-05-31",
+      "api_total": 52,
+      "unique_events": 52,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "scikit-learn/scikit-learn",
+      "query": "repo:scikit-learn/scikit-learn is:issue created:2026-06-01..2026-06-30",
+      "api_total": 49,
+      "unique_events": 49,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "scikit-learn/scikit-learn",
+      "query": "repo:scikit-learn/scikit-learn is:issue created:2026-07-01..2026-07-31",
+      "api_total": 45,
+      "unique_events": 45,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "scikit-learn/scikit-learn",
+      "query": "repo:scikit-learn/scikit-learn is:issue created:2026-08-01..2026-08-31",
+      "api_total": 49,
+      "unique_events": 49,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "scikit-learn/scikit-learn",
+      "query": "repo:scikit-learn/scikit-learn is:issue created:2026-09-01..2026-09-30",
+      "api_total": 47,
+      "unique_events": 47,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "scikit-learn/scikit-learn",
+      "query": "repo:scikit-learn/scikit-learn is:issue created:2026-10-01..2026-10-31",
+      "api_total": 49,
+      "unique_events": 49,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "matplotlib/matplotlib",
+      "query": "repo:matplotlib/matplotlib is:issue created:2026-05-01..2026-05-31",
+      "api_total": 36,
+      "unique_events": 36,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "matplotlib/matplotlib",
+      "query": "repo:matplotlib/matplotlib is:issue created:2026-06-01..2026-06-30",
+      "api_total": 42,
+      "unique_events": 42,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "matplotlib/matplotlib",
+      "query": "repo:matplotlib/matplotlib is:issue created:2026-07-01..2026-07-31",
+      "api_total": 46,
+      "unique_events": 46,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "matplotlib/matplotlib",
+      "query": "repo:matplotlib/matplotlib is:issue created:2026-08-01..2026-08-31",
+      "api_total": 25,
+      "unique_events": 25,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "matplotlib/matplotlib",
+      "query": "repo:matplotlib/matplotlib is:issue created:2026-09-01..2026-09-30",
+      "api_total": 21,
+      "unique_events": 21,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "matplotlib/matplotlib",
+      "query": "repo:matplotlib/matplotlib is:issue created:2026-10-01..2026-10-31",
+      "api_total": 26,
+      "unique_events": 26,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "pydata/xarray",
+      "query": "repo:pydata/xarray is:issue created:2026-05-01..2026-05-31",
+      "api_total": 16,
+      "unique_events": 16,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "pydata/xarray",
+      "query": "repo:pydata/xarray is:issue created:2026-06-01..2026-06-30",
+      "api_total": 15,
+      "unique_events": 15,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "pydata/xarray",
+      "query": "repo:pydata/xarray is:issue created:2026-07-01..2026-07-31",
+      "api_total": 14,
+      "unique_events": 14,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "pydata/xarray",
+      "query": "repo:pydata/xarray is:issue created:2026-08-01..2026-08-31",
+      "api_total": 14,
+      "unique_events": 14,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "pydata/xarray",
+      "query": "repo:pydata/xarray is:issue created:2026-09-01..2026-09-30",
+      "api_total": 17,
+      "unique_events": 17,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "pydata/xarray",
+      "query": "repo:pydata/xarray is:issue created:2026-10-01..2026-10-31",
+      "api_total": 29,
+      "unique_events": 29,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "sympy/sympy",
+      "query": "repo:sympy/sympy is:issue created:2026-05-01..2026-05-31",
+      "api_total": 28,
+      "unique_events": 28,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "sympy/sympy",
+      "query": "repo:sympy/sympy is:issue created:2026-06-01..2026-06-30",
+      "api_total": 40,
+      "unique_events": 40,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "sympy/sympy",
+      "query": "repo:sympy/sympy is:issue created:2026-07-01..2026-07-31",
+      "api_total": 40,
+      "unique_events": 40,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "sympy/sympy",
+      "query": "repo:sympy/sympy is:issue created:2026-08-01..2026-08-31",
+      "api_total": 49,
+      "unique_events": 49,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "sympy/sympy",
+      "query": "repo:sympy/sympy is:issue created:2026-09-01..2026-09-30",
+      "api_total": 74,
+      "unique_events": 74,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "sympy/sympy",
+      "query": "repo:sympy/sympy is:issue created:2026-10-01..2026-10-31",
+      "api_total": 80,
+      "unique_events": 80,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "statsmodels/statsmodels",
+      "query": "repo:statsmodels/statsmodels is:issue created:2026-05-01..2026-05-31",
+      "api_total": 1,
+      "unique_events": 1,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "statsmodels/statsmodels",
+      "query": "repo:statsmodels/statsmodels is:issue created:2026-06-01..2026-06-30",
+      "api_total": 6,
+      "unique_events": 6,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "statsmodels/statsmodels",
+      "query": "repo:statsmodels/statsmodels is:issue created:2026-07-01..2026-07-31",
+      "api_total": 5,
+      "unique_events": 5,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "statsmodels/statsmodels",
+      "query": "repo:statsmodels/statsmodels is:issue created:2026-08-01..2026-08-31",
+      "api_total": 9,
+      "unique_events": 9,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "statsmodels/statsmodels",
+      "query": "repo:statsmodels/statsmodels is:issue created:2026-09-01..2026-09-30",
+      "api_total": 22,
+      "unique_events": 22,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "statsmodels/statsmodels",
+      "query": "repo:statsmodels/statsmodels is:issue created:2026-10-01..2026-10-31",
+      "api_total": 19,
+      "unique_events": 19,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "scikit-image/scikit-image",
+      "query": "repo:scikit-image/scikit-image is:issue created:2026-05-01..2026-05-31",
+      "api_total": 21,
+      "unique_events": 21,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "scikit-image/scikit-image",
+      "query": "repo:scikit-image/scikit-image is:issue created:2026-06-01..2026-06-30",
+      "api_total": 10,
+      "unique_events": 10,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "scikit-image/scikit-image",
+      "query": "repo:scikit-image/scikit-image is:issue created:2026-07-01..2026-07-31",
+      "api_total": 4,
+      "unique_events": 4,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "scikit-image/scikit-image",
+      "query": "repo:scikit-image/scikit-image is:issue created:2026-08-01..2026-08-31",
+      "api_total": 14,
+      "unique_events": 14,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "scikit-image/scikit-image",
+      "query": "repo:scikit-image/scikit-image is:issue created:2026-09-01..2026-09-30",
+      "api_total": 10,
+      "unique_events": 10,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "scikit-image/scikit-image",
+      "query": "repo:scikit-image/scikit-image is:issue created:2026-10-01..2026-10-31",
+      "api_total": 9,
+      "unique_events": 9,
+      "pages": 1,
+      "count_rechecked": true
+    }
+  ],
+  "events_sha256": "24ce1cebbcff231cbe7bad6713b5c304ab9aea28e5dc8b62925219e696342172",
+  "coverage_sha256": "3142bd20c3b18de98b02cc225ae03b4297a575d5a067d287b47b385931c715b0",
+  "limitations": [
+    "Search visibility at extraction is not a historical source snapshot",
+    "Deleted, transferred or unindexed issues can change a future export",
+    "Equal counts do not prove an immutable source",
+    "No issue titles, bodies, authors or comments are retained",
+    "Categories use labels at extraction time, not labels known at issue creation or forecast time"
+  ],
+  "category_policy": {
+    "categories": [
+      {
+        "name": "bug",
+        "labels": [
+          "bug",
+          "type-bug",
+          "type-bug-wrong",
+          "00 - Bug",
+          "defect",
+          "status: confirmed bug",
+          ":bug: Bug"
+        ]
+      },
+      {
+        "name": "enhancement",
+        "labels": [
+          "enhancement",
+          "type-feature",
+          "01 - Enhancement",
+          "New Feature",
+          "Major Feature",
+          ":pray: Feature request",
+          ":baby: type: New feature",
+          ":fast_forward: type: Enhancement"
+        ]
+      },
+      {
+        "name": "docs",
+        "labels": [
+          "docs",
+          "documentation",
+          "04 - Documentation",
+          "component: documentation",
+          "topic-documentation",
+          "CZI: Documentation",
+          "Documentation: API",
+          "Documentation: build",
+          "Documentation: devdocs",
+          "Documentation: examples",
+          "Documentation: plot types",
+          "Documentation: tags",
+          "Documentation: tutorials",
+          "Documentation: user guide",
+          "Documentation: website",
+          ":page_facing_up: type: Documentation"
+        ]
+      }
+    ],
+    "fallback": "other"
+  },
+  "labels_sha256": "46a4f4fcbdbb1f03e08d154fbef2adfa2f6f81db9fc692e837c7dda634268990"
+}

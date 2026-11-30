@@ -76,3 +76,29 @@ def test_rate_limit_retry_waits_for_server_reset(monkeypatch):
     monkeypatch.setattr(github_export.time, "sleep", delays.append)
     assert client("search/issues", {}) == {"ok": True}
     assert sum(delays) >= 55
+
+
+def test_label_categories_use_declared_precedence_and_archive_extraction_labels(tmp_path):
+    import csv
+    from event_forecast.github_export import export_issues
+    policy = {'categories': [{'name': 'bug', 'labels': ['bug']}, {'name': 'docs', 'labels': ['documentation']}], 'fallback': 'other'}
+    items = [dict(issue(1), labels=[{'name': 'Documentation'}, {'name': 'BUG'}]), dict(issue(2), labels=[])]
+    replies = iter([{'private': False}, page(items), page([], 2)])
+    result = export_issues(['a/b'], '2026-01-01', '2026-01-31', tmp_path / 'categorized',
+                           request=lambda *args: next(replies), category_policy=policy)
+    rows = list(csv.DictReader((tmp_path / 'categorized/events.csv').open()))
+    assert [row['category'] for row in rows] == ['bug', 'other']
+    coverage = json.loads((tmp_path / 'categorized/coverage.json').read_text())
+    assert coverage['groups'] == [['a/b', c] for c in ['bug', 'docs', 'other']]
+    assert 'labels_sha256' in result and result['category_policy'] == policy
+    assert len(list(csv.DictReader((tmp_path / 'categorized/labels.csv').open()))) == 2
+
+
+def test_categorized_export_rejects_missing_label_snapshot(tmp_path):
+    from event_forecast.github_export import export_issues
+    policy = {'categories': [{'name': 'bug', 'labels': ['bug']}], 'fallback': 'other'}
+    replies = iter([{'private': False}, page([issue(1)])])
+    with pytest.raises(ValueError):
+        export_issues(['a/b'], '2026-01-01', '2026-01-31', tmp_path / 'categorized',
+                      request=lambda *args: next(replies), category_policy=policy)
+    assert not (tmp_path / 'categorized/coverage.json').exists()

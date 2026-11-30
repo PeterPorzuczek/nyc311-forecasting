@@ -1,0 +1,40 @@
+import pandas as pd
+import pytest
+
+
+def records():
+    return pd.DataFrame([{'date': str(day.date()), 'area': area, 'category': 'issue', 'y_true': 10, 'y_pred': 12}
+                         for day in pd.date_range('2026-01-01', periods=28) for area in ['a', 'b']])
+
+
+def test_paired_blocks_keep_matching_dates_and_all_groups():
+    from event_forecast.comparison import paired_mae_interval
+    reference = records()
+    candidate = reference.copy()
+    candidate.y_pred = 11
+    result = paired_mae_interval(candidate.sample(frac=1, random_state=1), reference, repeats=1000)
+    assert result['difference_mae'] == -1
+    assert result['interval_95'] == [-1, -1]
+    assert result['days'] == 28 and result['groups'] == 2
+    assert len(result['daily_differences']) == 28
+    assert paired_mae_interval(reference, reference, repeats=1000)['interval_95'] == [0, 0]
+    assert result == paired_mae_interval(candidate, reference, repeats=1000)
+
+
+@pytest.mark.parametrize('bad', ['missing', 'duplicate', 'truth', 'nan', 'gap', 'unbalanced'])
+def test_paired_interval_refuses_unmatched_or_incomplete_panels(bad):
+    from event_forecast.comparison import paired_mae_interval
+    left, right = records(), records()
+    if bad == 'missing':
+        left = left.iloc[1:]
+    elif bad == 'duplicate':
+        left = pd.concat([left, left.iloc[[0]]])
+    elif bad in ['truth', 'nan']:
+        left.loc[0, 'y_true'] = 999 if bad == 'truth' else float('nan')
+    elif bad == 'gap':
+        left = left[left.date != '2026-01-10']
+        right = right[right.date != '2026-01-10']
+    else:
+        left, right = left.iloc[1:], right.iloc[1:]
+    with pytest.raises(ValueError):
+        paired_mae_interval(left, right, repeats=1000)

@@ -1,0 +1,12 @@
+[
+  "python/cpython",
+  "pandas-dev/pandas",
+  "numpy/numpy",
+  "scipy/scipy",
+  "scikit-learn/scikit-learn",
+  "matplotlib/matplotlib",
+  "pydata/xarray",
+  "sympy/sympy",
+  "statsmodels/statsmodels",
+  "scikit-image/scikit-image"
+]

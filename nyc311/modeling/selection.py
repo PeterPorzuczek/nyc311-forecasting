@@ -1,4 +1,4 @@
-from nyc311.modeling.validation import CANDIDATES, candidate_names
+from nyc311.modeling.validation import baseline_names, candidate_names
 from nyc311.core.common import ModelingError
 
 
@@ -7,18 +7,19 @@ class ModelSelector:
         self.cfg = config
 
     def select(self, results):
-        successful = [r for r in results if r["status"] == "ok" and r["metrics"]["mae"] is not None]
-        baselines = [r for r in successful if r["candidate"] in CANDIDATES[:2]]
+        names = candidate_names(self.cfg)
+        successful = [r for r in results if r["candidate"] in names and r["status"] == "ok" and r["metrics"]["mae"] is not None]
+        baselines = [r for r in successful if r["candidate"] in baseline_names(self.cfg)]
         if not baselines:
             raise ModelingError("No valid baseline: no forecast")
         def rank(r):
-            return (round(r["metrics"]["mae"], 10), CANDIDATES.index(r["candidate"]))
+            return (round(r["metrics"]["mae"], 10), names.index(r["candidate"]))
         base = min(baselines, key=rank)
         best = min(successful, key=rank)
         denom = base["metrics"]["mae"]
         gain = (denom - best["metrics"]["mae"]) / denom if denom else 0.0
         reason = "lowest_selection_MAE"
-        if best["candidate"] not in CANDIDATES[:2] and gain < self.cfg.min_baseline_gain:
+        if best["candidate"] not in baseline_names(self.cfg) and gain < self.cfg.min_baseline_gain:
             best, gain, reason = base, 0.0, "catboost_gain_below_threshold"
         return {"selected_model": best["candidate"], "selection_reason": reason,
                 "baseline": base["candidate"], "baseline_mae": denom, "improvement_over_baseline": gain,

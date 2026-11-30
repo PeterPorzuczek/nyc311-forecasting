@@ -4,19 +4,30 @@ import time
 import numpy as np
 
 from nyc311.modeling.diagnostics import metrics
-from nyc311.modeling.baselines import SeasonalBaseline
+from nyc311.modeling.baselines import RollingMeanBaseline, SeasonalBaseline
 from nyc311.modeling.count_model import GlobalCountModel
 from nyc311.modeling.output import ROUNDING_POLICY, integer_counts
 from nyc311.core.common import ModelingError, day
 
-CANDIDATES = ("seasonal_naive", "weekday_mean4", "catboost_poisson", "catboost_mae")
+CANDIDATES = ("seasonal_naive", "weekday_mean4", "catboost_poisson", "catboost_mae", "rolling_mean28")
+
+
+def baseline_names(config):
+    extra = tuple(getattr(config, "extra_baselines", ()))
+    if extra not in ((), ("rolling_mean28",)):
+        raise ModelingError("Unsupported extra baseline configuration")
+    return (*CANDIDATES[:2], *extra)
 
 
 def candidate_names(config):
-    return (*CANDIDATES[:2], "catboost_" + config.catboost_loss.lower())
+    return (*baseline_names(config), "catboost_" + config.catboost_loss.lower())
 
 
 def make_model(name, config):
+    if name not in candidate_names(config):
+        raise ModelingError("Unknown or disabled candidate")
+    if name == "rolling_mean28":
+        return RollingMeanBaseline(config)
     if name in CANDIDATES[:2]:
         return SeasonalBaseline(config, 1 if name == "seasonal_naive" else 4)
     if name in CANDIDATES[2:] and name == candidate_names(config)[-1]:

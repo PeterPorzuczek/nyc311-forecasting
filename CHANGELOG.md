@@ -1,5 +1,14 @@
 # Changes
 
+## 1.1.0
+
+* Add an explicitly enabled rolling 28 day level baseline without changing NYC production defaults.
+* Compare paired errors using circular date blocks and retain the interval assumptions.
+* Use neutral feature schema names for event experiments while preserving legacy artifacts.
+* Add auditable label categories and an archived ten repository GitHub example.
+* Record that the extended model comparison followed inspection of the original holdout.
+* Supply LICENSE.txt alongside the existing MIT LICENSE file.
+
 ## 1.0.0
 
 The first numbered research release preserves the existing NYC task interface.

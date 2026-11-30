@@ -97,6 +97,7 @@ def run_example(events_path, coverage_path, output):
         "groups": len(config.groups), "panel_rows": len(panel),
         "selection_dates": selection_dates, "holdout_dates": holdout_dates,
         "holdout_used_for_selection": False, "selection": selection,
+        "study_design_independence": "Not established by chronological splitting alone. Record any prior inspection or candidate changes separately.",
         "validation": [{key: value for key, value in result.items() if key != "records"} for result in validation],
         "holdout": {key: value for key, value in holdout.items() if key != "records"},
         "holdout_comparison": [{key: value for key, value in result.items() if key != "records"} for result in holdout_comparison],

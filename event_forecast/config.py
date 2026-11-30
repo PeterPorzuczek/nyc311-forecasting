@@ -5,9 +5,15 @@ from nyc311.core.common import Config
 
 @dataclass
 class EventConfig(Config):
+    source: str = 'event-count-csv'
+    endpoint: str = ''
+    category_mapping_version: str = 'event-categories-v1'
     panel_groups: list = field(default_factory=list)
+    extra_baselines: tuple = ()
 
     def validate(self):
+        if tuple(self.extra_baselines) not in ((), ("rolling_mean28",)):
+            raise ValueError("Unsupported extra baseline configuration")
         Config.validate(replace(self, categories=[value for value in self.categories if value != "OTHER"]))
         if (not self.boroughs or not self.categories or len(set(self.boroughs)) != len(self.boroughs)
                 or len(set(self.categories)) != len(self.categories)):
@@ -26,12 +32,13 @@ def experiment_config(coverage):
     options = dict(coverage.get("experiment", {}))
     allowed = {"min_train_days", "folds", "fold_days", "holdout_days", "maturity_days", "refit_days",
                "catboost_iterations", "catboost_depth", "catboost_loss", "catboost_feature_set",
-               "catboost_offset", "feature_schema_version"}
+               "catboost_offset", "feature_schema_version", "extra_baselines"}
     if set(options) - allowed:
         raise ValueError("Unknown experiment option")
     defaults = dict(min_train_days=28, folds=2, fold_days=7, holdout_days=7,
                     catboost_iterations=40, catboost_depth=4, cpu_threads=1)
     defaults.update(options)
+    defaults["feature_schema_version"] = defaults.get("feature_schema_version", "event-count-features-v2").replace("nyc311-features-", "event-count-features-")
     groups = coverage.get("groups", [(area, category) for area in coverage["areas"]
                                      for category in [*coverage["categories"], "OTHER"]])
     categories = list(coverage["categories"])
