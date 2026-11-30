@@ -11,6 +11,13 @@
 <div class="outlook-date-nav" hidden><button type="button" class="outlook-prev" aria-label="Previous forecast date">←</button><div class="outlook-calendar-picker"></div><button type="button" class="outlook-next" aria-label="Next forecast date">→</button></div>
 <p class="outlook-announcement outlook-sr-only" role="status"></p>
 <p class="outlook-load-status" role="status">Loading forecasts…</p><button type="button" class="outlook-retry" hidden>Try again</button>
+<section class="outlook-publication" aria-labelledby="outlook-next-date" hidden>
+  <div class="outlook-publication-kicker"><span>Next forecast</span><span>Awaiting publication</span></div>
+  <h2 id="outlook-next-date"><time class="outlook-next-date"></time></h2>
+  <p class="outlook-next-schedule"></p>
+  <p class="outlook-publication-detail">Recent daily runs took about an hour. Publication follows successful checks; timing can vary.</p>
+  <div class="outlook-publication-actions"><span>Checks for new forecasts automatically.</span><button type="button" class="outlook-publication-refresh">Check for update</button></div>
+</section>
 <section class="outlook-view" hidden>
 <div class="outlook-tomorrow-map"><section id="forecast-map" aria-label="Tomorrow forecast map" hidden></section></div>
 <div class="outlook-classic">

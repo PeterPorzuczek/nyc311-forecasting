@@ -9,6 +9,12 @@ export function selectPublication(calendar, mode, historyDate, runId = null) {
   return (runId ? versions.find(run => run.run_id === runId) : versions[0]) || null;
 }
 
+export function previousPublication(calendar) {
+  // The API lists the newest publication first within each date.
+  return calendar.runs.filter(run => run.target_date < calendar.tomorrow)
+    .reduce((latest, run) => !latest || run.target_date > latest.target_date ? run : latest, null);
+}
+
 export function scopeRows(run, borough = '') {
   return run.forecasts.filter(row => !borough || row.borough === borough);
 }
