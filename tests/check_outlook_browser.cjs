@@ -38,7 +38,7 @@ const fmt = value => value == null ? '—' : value.toLocaleString('en-US');
     return route.fulfill(config.failed.has(id) ? { status: 503, body: 'Unavailable' } : { json: config.overrides?.[id] || runs.filter(run => run.run_id === id) });
    }
    const file = { '/': 'index.html', '/styles.css': 'styles.css', '/app.js': 'app.js', '/outlook.mjs': 'outlook.mjs',
-    '/map-model.mjs': 'map-model.mjs', '/forecast-map.mjs': 'forecast-map.mjs', '/boroughs.mjs': 'boroughs.mjs', '/map.css': 'map.css', '/calendar.mjs': 'calendar.mjs', '/routes.mjs': 'routes.mjs' }[url.pathname]
+    '/map-model.mjs': 'map-model.mjs', '/forecast-map.mjs': 'forecast-map.mjs', '/boroughs.mjs': 'boroughs.mjs', '/map.css': 'map.css', '/calendar.mjs': 'calendar.mjs', '/routes.mjs': 'routes.mjs', '/model-details.mjs':'model-details.mjs' }[url.pathname]
     || (['/tomorrow','/history'].includes(url.pathname) || /^\/forecast\/\d{4}-\d{2}-\d{2}$/.test(url.pathname) ? 'index.html' : null);
    if (!file) return route.fulfill({ status: 404, body: 'Not found' });
    return route.fulfill({ contentType: file.endsWith('.css') ? 'text/css' : file.endsWith('.html') ? 'text/html' : 'text/javascript', body: fs.readFileSync('presentation/' + file, 'utf8') });
@@ -52,6 +52,36 @@ const fmt = value => value == null ? '—' : value.toLocaleString('en-US');
   await page.locator(`.outlook-calendar-day[data-date="${date}"]`).click();
  }
  try {
+  const auditRun=structuredClone(future);
+  auditRun.model_id='model-'.repeat(15);
+  auditRun.selection={selected_model:'weekday_mean4',selection_reason:'lowest_selection_MAE',baseline:'weekday_mean4',baseline_mae:10,minimal_gain:0.02,holdout_used_for_selection:false,tie_break_rule:['seasonal_naive','weekday_mean4','catboost_mae']};
+  auditRun.model_audit={selection_run_id:'fixture-original-selection',reused:true,model:{trained_from:'2026-05-25',trained_through:'2026-11-23'},validation:{fold_count:3,days:21,from:'2026-10-25',through:'2026-11-14'},holdout:{status:'ok',mae:12,days:7},candidates:[{candidate:'seasonal_naive',status:'ok',mae:11},{candidate:'weekday_mean4',status:'ok',mae:10},{candidate:'catboost_mae',status:'ok',mae:12}]};
+  for (const width of [1280,390,320]) {
+   const auditPage=await open({overrides:{[future.run_id]:[auditRun]}});await ready(auditPage.page);
+   await auditPage.page.setViewportSize({width,height:900});
+   assert.equal(await auditPage.page.locator('.outlook-technical').getAttribute('open'),null);
+   await auditPage.page.locator('.outlook-technical > summary').click();
+   assert.match(await auditPage.page.locator('.outlook-model-name').innerText(),/Weekday average/);
+   assert.equal(await auditPage.page.locator('.outlook-model-comparison tbody tr').count(),3);
+   assert.match(await auditPage.page.locator('.outlook-model-info').innerText(),/CatBoost · MAE loss/);
+   assert.match(await auditPage.page.locator('.outlook-model-info').innerText(),/fixture-original-selection/);
+   assert.match(await auditPage.page.locator('.outlook-model-info').innerText(),/not used to select/);
+   const before=await auditPage.page.locator('.outlook-model-info').innerText();
+   await auditPage.page.locator('.outlook-borough').selectOption('BRONX');await ready(auditPage.page);
+   assert.equal(await auditPage.page.locator('.outlook-model-info').innerText(),before);
+   assert.ok(await auditPage.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   await auditPage.page.locator('.outlook-technical').screenshot({path:`artifacts/model-details-${width}.png`});
+   await auditPage.page.close();
+  }
+  const missingAudit=await open({path:'/forecast/2026-11-26'});await ready(missingAudit.page);
+  await missingAudit.page.locator('.outlook-technical > summary').click();
+  assert.match(await missingAudit.page.locator('.outlook-model-info').innerText(),/Candidate comparison was not recorded/);
+  await missingAudit.page.close();
+  checks.push({savedModelSelection:true,baselineAndCatBoostDistinguished:true,originalSelectionReused:true,auditMobile:true});
+  const utcAudit=await open({calendar:{today:'2026-11-29',tomorrow:'2026-11-30',timezone:'UTC',refresh_at:'2026-11-30T00:00:00Z',runs:metadata}});await ready(utcAudit.page);
+  await utcAudit.page.locator('.outlook-technical > summary').click();
+  assert.match(await utcAudit.page.locator('.outlook-model-info').innerText(),/Published:.*UTC/);
+  await utcAudit.page.close();
   const reviewChecks={};
   for(const [key,path] of [['missingAlias','/history?run=missing'],['missingEncoded','/forecast/2026-11-26?run=missing&category=Illegal%20Parking']]) {
    const sample=await open({path});await sample.page.getByText(/requested forecast version/).waitFor();

@@ -3,6 +3,7 @@ import { boroughNames, categories as mapCategories, completeRows, measure } from
 import { mountForecastMap } from './forecast-map.mjs';
 import { mountCalendar } from './calendar.mjs';
 import { parseRoute, routePath } from './routes.mjs';
+import { modelDetails } from './model-details.mjs';
 
 const root = document.getElementById('forecast-app');
 const $ = selector => root.querySelector(selector);
@@ -250,10 +251,26 @@ function render(run, comparisons = [], comparisonState = 'ready') {
     const option = make('option', `${issuedLabel(version.issued_at)} · ${version.run_id}`);option.value = version.run_id;return option;
   }));
   $('.outlook-version select').value = run.run_id;
-  const selection = run.selection || {};
-  const info = [make('p', `Model: ${selection.selected_model || '—'} · ${selection.selection_reason || '—'}`),
-    make('p', `Run: ${run.run_id}`), make('p', `Data through: ${run.data_through_date || '—'} · Horizon: ${run.effective_horizon_days ?? '—'} days`),
-    make('p', `Validation baseline MAE: ${decimal(selection.baseline_mae)}`)];
+  const detail = modelDetails(run);
+  const info = [make('h3', detail.name, 'outlook-model-name'), make('p', `${detail.kind} · ${detail.id || 'Unknown identifier'}`, 'outlook-model-kind')];
+  if (detail.description) info.push(make('p', detail.description));
+  info.push(make('p', 'This record describes the published model across all boroughs and categories; view filters do not change its selection evidence.', 'outlook-model-scope'));
+  info.push(make('h4', 'Saved selection record'));
+  const decision = make('ol', null, 'outlook-decision-log');
+  for (const line of [detail.rule, detail.validation, detail.reason, detail.reuse]) decision.append(make('li', line));
+  info.push(decision);
+  if (detail.candidates.length) {
+    const comparison = make('table', null, 'outlook-model-comparison');
+    comparison.setAttribute('role', 'table');comparison.setAttribute('aria-label', 'Saved model candidate comparison');
+    renderTable(comparison, ['Algorithm', 'Selection MAE', 'Outcome'], detail.candidates.map(item => [item.name, item.score, item.outcome]), [1, 2]);
+    info.push(comparison, make('p', 'MAE is the mean absolute error per required borough/category/day row. Displayed scores are rounded; the saved decision is preserved.'));
+  } else info.push(make('p', 'Candidate comparison was not recorded for this publication.'));
+  info.push(make('p', detail.holdout, 'outlook-holdout-note'));
+  const facts = make('dl', null, 'outlook-model-facts');
+  for (const [label, value] of detail.facts) facts.append(make('dt', label), make('dd', value));
+  info.push(facts, make('h4', 'Publication'), make('p', `Run: ${run.run_id}`),
+    make('p', `Published: ${issuedLabel(run.issued_at)} · ${calendar.timezone} · ${run.purpose || 'Purpose not recorded'}`),
+    make('p', `Data through: ${run.data_through_date || '—'} · Horizon from available data: ${run.effective_horizon_days ?? '—'} days`));
   if (run.actual_status === 'admitted') info.push(make('p', `Whole-city forecast MAE: ${decimal(run.actual_metrics?.mae)} · WAPE: ${run.actual_metrics?.wape == null ? '—' : decimal(run.actual_metrics.wape * 100) + '%'}`));
   $('.outlook-model-info').replaceChildren(...info);
   const diagnostics = run.diagnostics || [];

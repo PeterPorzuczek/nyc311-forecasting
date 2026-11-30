@@ -15,6 +15,7 @@ if str(ROOT) not in sys.path:
 from load.mongo_client import MongoDBHandler
 from analytics.diagnostics import metrics
 from pipeline.common import load_config
+from presentation.model_audit import get_model_audit
 
 
 def get_results(db, run_id=None, offset=0, limit=20):
@@ -24,6 +25,7 @@ def get_results(db, run_id=None, offset=0, limit=20):
     runs = list(db.prediction_results.find(query, {"manifest_values": 0, "parameters": 0}).sort(
         [("issued_at", -1), ("_id", 1)]).skip(offset).limit(limit))
     for run in runs:
+        run["model_audit"] = get_model_audit(db, run)
         run["diagnostics"] = list(db.diagnostics.find({"run_id": run["run_id"]},
             {"_id": 0, "operation_id": 0, "write_sequence": 0}).limit(250))
         run["forecasts"] = list(db.forecasts.find({"forecast_run_id": run["run_id"]}, {"expected_count": 0}).sort(
@@ -78,7 +80,8 @@ def make_handler(store):
               "/boroughs.mjs": ("boroughs.mjs", "text/javascript; charset=utf-8"),
               "/map.css": ("map.css", "text/css; charset=utf-8"),
               "/calendar.mjs": ("calendar.mjs", "text/javascript; charset=utf-8"),
-              "/routes.mjs": ("routes.mjs", "text/javascript; charset=utf-8")}
+              "/routes.mjs": ("routes.mjs", "text/javascript; charset=utf-8"),
+              "/model-details.mjs": ("model-details.mjs", "text/javascript; charset=utf-8")}
 
     class Handler(BaseHTTPRequestHandler):
         def respond(self, status, body, content_type):
