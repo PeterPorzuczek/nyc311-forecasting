@@ -291,3 +291,10 @@ The collapsed **Model & publication details** section identifies the actual algo
 Tomorrow includes an SVG borough map and visible **Location** and **Request type** filters. Both Location selectors stay synchronized. Filtering a type keeps all five borough counts visible, while selecting a location changes its profile and share of the NYC total. The filter also scopes checked weekday comparisons. History has the same map in an initially expanded section above **Requests by category**; its category and location filters update the table and summary too. A reset beside the table restores all categories even while the map is collapsed. The historical and previous-forecast maps show checked same-day observations on borough labels and category rows only after admission; the historical summary can show clearly labeled provisional counts. UNKNOWN counts remain outside the map and are included in city totals. Missing or invalid group coverage is displayed as unavailable rather than zero.
 
 Geometry is bundled locally from [NYC DCP borough boundaries, release 26c](https://data.cityofnewyork.us/City-Government/Borough-Boundaries/gthc-hcne), clipped to the shoreline and projected offline using d3-geo (D3 7.9.0). The SVG paths contain no request locations. The production frontend requires no map SDK, external tiles, CDN scripts, or additional dependencies. [Geometry provenance](docs/borough-map.md) describes the preparation.
+
+## License
+
+The original code and documentation in this repository are available under the
+[MIT License](LICENSE). Dependencies and externally sourced data, including NYC
+Open Data records and borough geometry, retain their own terms. See the
+[geometry provenance](docs/borough-map.md) for the map source.
