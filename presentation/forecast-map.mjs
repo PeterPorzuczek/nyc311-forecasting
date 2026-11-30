@@ -120,10 +120,12 @@ export function mountForecastMap(root, { onBorough, onCategory }) {
   }
   new ResizeObserver(() => renderMap()).observe(stage);
 
-  return { update(options) {
+  return { resize: () => renderMap(), update(options) {
     const animate = current && (current.borough !== options.borough || current.category !== options.category);
     current = options;
-    const { run, borough, category, dateLabel, issuedLabel, referenceLabel, referenceValue, comparisonNote } = options;
+    const { run, borough, category, dateLabel, issuedLabel, referenceLabel, referenceValue, comparisonNote, mode = 'tomorrow' } = options;
+    $('.at-date').hidden = mode === 'history';
+    $('.at-mapbar h3').textContent = mode === 'history' ? 'Forecast by borough' : 'Where to expect requests';
     const selectedCategory = categories.find(item => item.key === category), name = selectedCategory?.name || 'All requests';
     const total = measure(run, borough, category), city = measure(run, '', category), scope = measure(run, borough);
     root.style.setProperty('--at-measure', selectedCategory ? `var(--at-${selectedCategory.color})` : 'var(--at-blue)');

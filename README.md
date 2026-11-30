@@ -202,7 +202,7 @@ after viewing holdout results.
 
 The default view selects the exact next calendar date in `America/New_York`. If that production forecast has not been published, it shows an explicit unavailable state; it never relabels an older run as tomorrow. The location preference is stored locally in the browser.
 
-History navigates forecast target dates, retaining the location. Completed production versions remain available under **Model & publication details**. **Full results**, below **Same weekday history**, always contains all borough/category rows for the selected date; it starts collapsed and closes when the date changes. Mobile uses cards and desktop uses rows. Existing diagnostics remain in secondary details.
+History uses a monthly calendar opened by clicking the date. Orange days have published forecasts; unavailable days cannot be selected. Month arrows cross year boundaries, and keyboard users can navigate with arrows, Page Up/Down, Home/End and Escape. The selected location and category are retained. Completed production versions remain available under **Model & publication details**. **Full results**, below **Same weekday history**, always contains all borough/category rows for the selected date; it starts collapsed and closes when the date changes. Mobile uses cards and desktop uses rows. Existing diagnostics remain in secondary details.
 
 The checked weekday reference uses the latest published version for each prior matching weekday, with the same group coverage and admitted observations. Up to four qualified dates are shown; absent observations remain absent, and provisional data is never a comparison baseline. The visible reference date identifies comparisons more than one week back. If a historical request fails, available checked comparisons remain visible with a partial-history notice and retry action.
 
@@ -211,13 +211,13 @@ The checked weekday reference uses the latest published version for each prior m
 Frontend checks (Node 20+; no Node dependency is needed in production):
 
 ```sh
-node --test tests/test_outlook.mjs tests/test_map_model.mjs
+node --test tests/test_outlook.mjs tests/test_map_model.mjs tests/test_calendar.mjs
 # Optional browser checks with an installed Playwright package and Chromium:
 node tests/check_outlook_browser.cjs /absolute/path/to/playwright
 ```
 
 Browser checks use synthetic aggregate fixtures and intercepted local responses; they do not contact production, MongoDB or Jenkins. Python calendar/HTTP tests use the reserved native Mongo test fixtures described above.
 
-Tomorrow includes an SVG borough map and a visible **Request type** filter. Filtering a type keeps all five borough counts visible, while selecting a location changes its profile and share of the NYC total. The filter also scopes checked weekday comparisons; History keeps its original date-based, all-category view. UNKNOWN counts remain outside the map and are included in city totals. Missing or invalid group coverage is displayed as unavailable rather than zero.
+Tomorrow includes an SVG borough map and a visible **Request type** filter. Filtering a type keeps all five borough counts visible, while selecting a location changes its profile and share of the NYC total. The filter also scopes checked weekday comparisons. History has the same map in a collapsed section below **Requests by category**; its category and location filters update the table and summary too. A reset beside the table restores all categories even while the map is collapsed. The historical map shows the selected publication's forecasts and same-day observations, including clearly labeled provisional counts. UNKNOWN counts remain outside the map and are included in city totals. Missing or invalid group coverage is displayed as unavailable rather than zero.
 
 Geometry is bundled locally from [NYC DCP borough boundaries, release 26c](https://data.cityofnewyork.us/City-Government/Borough-Boundaries/gthc-hcne), clipped to the shoreline and projected offline using d3-geo (D3 7.9.0). The SVG paths contain no request locations. The production frontend requires no map SDK, external tiles, CDN scripts, or additional dependencies. [Geometry provenance](docs/borough-map.md) describes the preparation.
