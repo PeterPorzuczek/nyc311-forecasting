@@ -52,6 +52,73 @@ const fmt = value => value == null ? '—' : value.toLocaleString('en-US');
   await page.locator(`.outlook-calendar-day[data-date="${date}"]`).click();
  }
  try {
+  const provisionalBorough=structuredClone(runAt('2026-11-26'));
+  provisionalBorough.forecasts.filter(r=>['BRONX','UNKNOWN'].includes(r.borough)).forEach(r=>r.label_status='provisional');
+  const scopedMap=await open({path:'/forecast/2026-11-26?borough=BRONX',overrides:{[provisionalBorough.run_id]:[provisionalBorough]}});await ready(scopedMap.page);
+  await scopedMap.page.locator('.outlook-history-map > summary').click();
+  assert.deepEqual({heading:await scopedMap.page.locator('.at-mapbar h3').innerText(),
+   svgClaimsChecked:/checked observed/.test(await scopedMap.page.locator('.at-map').getAttribute('aria-label')),
+   legendVisible:await scopedMap.page.locator('.at-observed-legend').isVisible(),
+   legendScoped:/Borough labels and category rows/.test(await scopedMap.page.locator('.at-observed-legend').textContent()),
+   footerProvisional:/Provisional/.test(await scopedMap.page.locator('.at-reference-note').innerText())},
+   {heading:'Forecast by borough',svgClaimsChecked:false,legendVisible:false,legendScoped:true,footerProvisional:true});
+  await scopedMap.page.close();
+  const unknownAccepted=structuredClone(provisionalBorough);unknownAccepted.forecasts.forEach(r=>r.label_status=r.borough==='UNKNOWN'?'admitted':'provisional');
+  const unknownMap=await open({path:'/forecast/2026-11-26',overrides:{[unknownAccepted.run_id]:[unknownAccepted]}});await ready(unknownMap.page);
+  await unknownMap.page.locator('.outlook-history-map > summary').click();
+  assert.equal(await unknownMap.page.locator('.at-mapbar h3').innerText(),'Forecast by borough');
+  assert.equal(await unknownMap.page.locator('.at-observed-legend').isVisible(),true);
+  assert.match(await unknownMap.page.locator('.at-unknown').innerText(),/Observed.*checked/);await unknownMap.page.close();
+  for(const width of [1280,390,320]) {
+   const {page}=await open({path:'/forecast/2026-11-26'});await ready(page);await page.setViewportSize({width,height:900});
+   await page.locator('.outlook-history-map > summary').click();
+   const approved=runAt('2026-11-26');
+   const sum=(borough='',category='')=>approved.forecasts.filter(r=>(!borough||r.borough===borough)&&(!category||r.complaint_type_group===category)).reduce((n,r)=>n+r.observed_count,0);
+   assert.equal(await page.locator('.at-map-observed:not([hidden])').count(),5);
+   assert.match(await page.locator('.at-observed-total').innerText(),new RegExp(fmt(sum())));
+   assert.equal(await page.locator('.at-category[data-category="OTHER"] .at-cat-observed').innerText(),`Observed ${fmt(sum('','OTHER'))}`);
+   await page.locator('.at-type-select').selectOption('Illegal Parking');await ready(page);
+   for(const [key,name] of [['BRONX','Bronx'],['BROOKLYN','Brooklyn'],['MANHATTAN','Manhattan'],['QUEENS','Queens'],['STATEN ISLAND','Staten Island']]) {
+    const label=page.locator('.at-map-label').filter({has:page.locator('.at-map-name',{hasText:name})});
+    assert.equal(await label.locator('.at-map-observed b').innerText(),fmt(sum(key,'Illegal Parking')));
+    assert.match(await label.getAttribute('aria-label'),/checked observed/);
+   }
+   await page.locator('.outlook-borough').selectOption('QUEENS');await ready(page);
+   assert.equal(await page.locator('.at-observed-total b').innerText(),fmt(sum('QUEENS','Illegal Parking')));
+   assert.equal(await page.locator('.outlook-category-panel td:nth-child(3) .outlook-cell-value').innerText(),fmt(sum('QUEENS','Illegal Parking')));
+   await page.locator('.outlook-borough').selectOption('');await ready(page);
+   await page.screenshot({path:`artifacts/history-observed-${width}.png`,fullPage:true});
+   const bounds=await page.locator('.at-map-label:visible').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect(),p=n.closest('.at-map-stage').getBoundingClientRect();return {left:r.left-p.left,right:r.right-p.left,top:r.top-p.top,bottom:r.bottom-p.top,width:p.width,height:p.height};}));
+   assert.ok(bounds.every(r=>r.left>=0&&r.right<=r.width+1&&r.top>=0&&r.bottom<=r.height+1),'Observed labels stay inside the map');
+   assert.ok(bounds.every((a,i)=>bounds.slice(i+1).every(b=>a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top)),'Observed labels do not overlap');
+   assert.ok(await page.evaluate(()=>{const labels=[...document.querySelectorAll('.at-map-label:not([hidden])')].map(n=>n.getBoundingClientRect());return ['.at-north','.at-zoom-label'].every(selector=>{const b=document.querySelector(selector).getBoundingClientRect();return labels.every(a=>a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top);});}),'Observed labels leave map annotations readable');
+   await page.locator('[data-mode="tomorrow"]').click();await ready(page);
+   assert.equal(await page.locator('.at-map-observed:not([hidden])').count(),0);
+   assert.equal(await page.locator('.at-cat-observed:not([hidden])').count(),0);
+   assert.equal(await page.locator('.at-observed-total').isVisible(),false);await page.close();
+  }
+  const mixed=structuredClone(runAt('2026-11-26'));
+  mixed.forecasts.find(r=>r.borough==='BRONX'&&r.complaint_type_group==='OTHER').label_status='provisional';
+  mixed.forecasts.filter(r=>r.borough==='QUEENS').forEach(r=>r.observed_count=0);
+  const mixedPage=await open({path:'/forecast/2026-11-26',overrides:{[mixed.run_id]:[mixed]}});await ready(mixedPage.page);
+  await mixedPage.page.locator('.outlook-history-map > summary').click();
+  assert.equal(await mixedPage.page.locator('.at-map-observed:not([hidden])').count(),4);
+  assert.equal(await mixedPage.page.locator('.at-observed-total').isVisible(),false);
+  assert.equal(await mixedPage.page.locator('.at-category[data-category="OTHER"] .at-cat-observed').isVisible(),false);
+  await mixedPage.page.locator('.outlook-borough').selectOption('QUEENS');await ready(mixedPage.page);
+  assert.equal(await mixedPage.page.locator('.at-observed-total b').innerText(),'0');
+  await mixedPage.page.close();
+  const categoryOnly=structuredClone(mixed);categoryOnly.forecasts.filter(r=>r.complaint_type_group==='OTHER').forEach(r=>r.label_status='provisional');
+  const categoryOnlyPage=await open({path:'/forecast/2026-11-26',overrides:{[categoryOnly.run_id]:[categoryOnly]}});await ready(categoryOnlyPage.page);
+  await categoryOnlyPage.page.locator('.outlook-history-map > summary').click();
+  assert.equal(await categoryOnlyPage.page.locator('.at-map-observed:not([hidden])').count(),0);
+  assert.equal(await categoryOnlyPage.page.locator('.at-cat-observed:not([hidden])').count(),5);
+  assert.equal(await categoryOnlyPage.page.locator('.at-observed-legend').isVisible(),true);await categoryOnlyPage.page.close();
+  const provisionalMap=await open({path:'/forecast/2026-11-28'});await ready(provisionalMap.page);
+  await provisionalMap.page.locator('.outlook-history-map > summary').click();
+  assert.equal(await provisionalMap.page.locator('.at-map-observed:not([hidden])').count(),0);
+  assert.equal(await provisionalMap.page.locator('.at-observed-total').isVisible(),false);
+  await provisionalMap.page.close();checks.push({acceptedObservedOnHistoryMap:true,observedScopesAndZero:true,provisionalNotShownAsChecked:true});
   const partialDiagnostics=structuredClone(future);
   partialDiagnostics.diagnostics=[{borough:'BRONX',complaint_type_group:'OTHER',counts:{n:10}},
    {borough:'BRONX',counts:{n:7}}, {complaint_type_group:'Illegal Parking',counts:{n:5}}];
