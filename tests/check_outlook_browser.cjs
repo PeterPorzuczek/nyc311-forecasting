@@ -52,6 +52,34 @@ const fmt = value => value == null ? 'N/A' : value.toLocaleString('en-US');
   await page.locator(`.outlook-calendar-day[data-date="${date}"]`).click();
  }
  try {
+  const locationClone=await open({path:'/tomorrow?borough=BRONX'});await ready(locationClone.page);
+  const locationPage=locationClone.page;
+  assert.equal(await locationPage.locator('.at-location-select').count(),1);
+  assert.equal(await locationPage.locator('.at-location-select').inputValue(),'BRONX');
+  assert.deepEqual(await locationPage.locator('.at-location-select option').evaluateAll(nodes=>nodes.map(n=>[n.value,n.textContent])),await locationPage.locator('.outlook-borough option').evaluateAll(nodes=>nodes.map(n=>[n.value,n.textContent])));
+  await locationPage.getByRole('combobox',{name:'Map location',exact:true}).selectOption('QUEENS');await ready(locationPage);
+  assert.equal(await locationPage.locator('.outlook-borough').inputValue(),'QUEENS');
+  assert.equal(new URL(locationPage.url()).searchParams.get('borough'),'QUEENS');
+  assert.equal(await locationPage.locator('.at-total').innerText(),fmt(future.forecasts.filter(r=>r.borough==='QUEENS').reduce((sum,r)=>sum+r.y_pred,0)));
+  await locationPage.locator('.outlook-borough').selectOption('BRONX');await ready(locationPage);
+  assert.equal(await locationPage.locator('.at-location-select').inputValue(),'BRONX');
+  await locationPage.goBack();await ready(locationPage);assert.equal(await locationPage.locator('.at-location-select').inputValue(),'QUEENS');
+  await locationPage.goForward();await ready(locationPage);assert.equal(await locationPage.locator('.at-location-select').inputValue(),'BRONX');
+  await locationPage.locator('[data-mode="history"]').click();await ready(locationPage);
+  assert.equal(await locationPage.locator('.outlook-history-map').evaluate(n=>n.open),false);
+  assert.equal(await locationPage.locator('.outlook-history-map').evaluate(n=>n.nextElementSibling.classList.contains('outlook-section-head')),true);
+  await locationPage.locator('.outlook-history-map > summary').click();
+  await locationPage.locator('.at-location-select').selectOption('UNKNOWN');await ready(locationPage);
+  assert.equal(await locationPage.locator('.outlook-borough').inputValue(),'UNKNOWN');
+  assert.equal(await locationPage.locator('.at-total').innerText(),fmt(runAt('2026-11-28').forecasts.filter(r=>r.borough==='UNKNOWN').reduce((sum,r)=>sum+r.y_pred,0)));
+  for(const width of [1280,390,320]) {
+   await locationPage.setViewportSize({width,height:900});
+   assert.ok(await locationPage.evaluate(()=>document.querySelector('.at-location-select').getBoundingClientRect().bottom<document.querySelector('.at-type-select').getBoundingClientRect().top));
+   assert.ok(await locationPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   await locationPage.locator('.at-filter-row').screenshot({path:`artifacts/map-location-${width}.png`});
+  }
+  await locationPage.reload();await ready(locationPage);assert.equal(await locationPage.locator('.at-location-select').inputValue(),'UNKNOWN');
+  await locationPage.close();checks.push({mapLocationControlSynchronized:true,historyMapBeforeRequests:true});
   const provisionalBorough=structuredClone(runAt('2026-11-26'));
   provisionalBorough.forecasts.filter(r=>['BRONX','UNKNOWN'].includes(r.borough)).forEach(r=>r.label_status='provisional');
   const scopedMap=await open({path:'/forecast/2026-11-26?borough=BRONX',overrides:{[provisionalBorough.run_id]:[provisionalBorough]}});await ready(scopedMap.page);
@@ -298,7 +326,7 @@ const fmt = value => value == null ? 'N/A' : value.toLocaleString('en-US');
   await historyPage.getByRole('button', { name: 'History', exact: true }).click();await ready(historyPage);
   assert.equal(await historyPage.locator('.outlook-date').evaluate(n => n.tagName), 'BUTTON');
   assert.equal(await historyPage.locator('.outlook-history-map').evaluate(n => n.open), false);
-  assert.equal(await historyPage.locator('.outlook-history-map').evaluate(n => n.previousElementSibling.classList.contains('outlook-category-panel')), true);
+  assert.equal(await historyPage.locator('.outlook-history-map').evaluate(n => n.nextElementSibling.classList.contains('outlook-section-head')), true);
   await historyPage.locator('.outlook-date').click();
   assert.equal(await historyPage.locator('.outlook-calendar-month').innerText(), 'November 2026');
   const available = historyPage.locator('.outlook-calendar-day[data-date="2026-11-26"]');
