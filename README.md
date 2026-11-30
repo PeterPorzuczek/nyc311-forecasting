@@ -14,7 +14,11 @@ See the [historical run report](docs/real_run.md) and [subsequent tuning compari
 
 The target is the number of distinct `unique_key` values by local `created_date`,
 aggregated by day × borough × complaint category group. The default panel has 36
-groups: five boroughs plus UNKNOWN, five selected categories plus OTHER.
+groups: five boroughs plus UNKNOWN, five selected categories plus OTHER. The
+production profile now uses 42 groups: it additionally separates `HEAT/HOT WATER`
+under `nyc311-groups-v2-heat`. The next scheduled cycle rebuilds the snapshot and
+trains a compatible model. Older publications retain their original 36 groups;
+their OTHER observations recombine the newer heat and OTHER labels for evaluation.
 Source: [NYC311 from 2020 onward](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9).
 
 ## Model and integer counts
@@ -181,13 +185,42 @@ and unchanged coverage versions. Fetch availability is independent of `maturity_
 trailing provisional days remain visible, while admission still requires sufficient
 age, separated reads, hourly coverage and stable counts. The next day runs
 incremental ingestion and correction reconciliation. Model refresh requires a current
-snapshot, preserves lineage, and publishes integer counts and diagnostics for 36
-groups. Repeating a completed run is idempotent. The default production profile is
+snapshot, preserves lineage, and publishes integer counts and diagnostics for each
+configured group. Repeating a completed run is idempotent. The production profile is
 `config/production.json`.
 
 Validation retrospectively reconstructs availability from data fetched now. Six
 months do not cover a full annual cycle. There are no calibrated prediction intervals
-or weather inputs. API references: [sources.md](docs/sources.md).
+or weather inputs. The UI can show an **indicative backtest error range**, described
+below; it is not a future coverage guarantee. API references: [sources.md](docs/sources.md).
+
+### Forecast context and live accuracy
+
+The dated forecast count appears above the map, including while tomorrow's publication
+is pending. A fallback for the current New York date is labelled Today’s forecast.
+History includes the selected publication's signed total error and a track record
+over the last 90 calendar days. `/api/forecast-accuracy` includes only complete,
+accepted observations and the latest production version issued before each target day.
+It counts a date once, scopes borough/category filters, and never mixes the two meanings
+of OTHER. WAPE sums absolute borough/category errors, while the total difference permits
+errors to cancel. MAE is per borough/category/day row; row coverage may change between
+publications. Fewer than 28 accepted dates are explicitly labelled early results.
+
+At model training, `error_range` saves a bounded summary of the selected model's holdout
+errors. For each city, borough and category scope, aggregate predictions and observations
+per date first, then take the nearest-rank 80th percentile of absolute errors. The displayed
+range is `max(0, forecast - radius)` to `forecast + radius`. At least 20 complete dates
+with unique groups are required. The UI reports the sample dates and reconstructed test
+horizon, and warns that this is descriptive historical evidence, not a calibrated 80%
+prediction interval. Delayed data, holidays and distribution changes can invalidate future
+coverage; intervals must not be inferred from WAPE. See the discussion of forecast
+distributions and horizons in [Forecasting: Principles and Practice](https://otexts.com/fpp3/toolbox.html#distributional-forecasts-and-prediction-intervals).
+
+Existing models can be supplemented without changing their forecasts using
+`python -m scripts.backfill_error_range --model-id ID --run-root TRUSTED_RUN_DIRECTORY`.
+The command is a dry run unless `--apply` is supplied. It verifies the saved model's
+selection run, holdout dates and group coverage against its local JSON artifact and
+only adds missing range metadata. Missing artifacts leave the range unavailable.
 
 ## Tuning with a separate holdout
 

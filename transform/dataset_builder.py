@@ -169,7 +169,9 @@ class DatasetBuilder:
             manifest = stage_manifest(context, attempt_id, "dataset", "completed", dataset_id=dataset_id,
                                       input_manifest_ids=[ingestion["_id"]], quality_checks=quality,
                                       data_through_date=through, start_date=snap["start_date"],
-                                      feature_schema_version=self.cfg.feature_schema_version)
+                                      feature_schema_version=self.cfg.feature_schema_version,
+                                      category_keys=self.cfg.categories + ["OTHER"],
+                                      category_mapping_version=self.cfg.category_mapping_version)
             lease.commit("dataset_manifests", dataset_id, manifest)
             save_manifest(self.store, manifest, lease, output)
             directory = artifact_dir("run") / run_id

@@ -1,5 +1,6 @@
 """A bounded public view of selection evidence already persisted by the pipeline."""
 import math
+from datetime import date
 
 
 def number(value):
@@ -27,12 +28,37 @@ def evaluation(report, dates):
             "days": len(dates) if dates else number(report.get("days"))}
 
 
+def public_error_range(value):
+    if not isinstance(value, dict) or value.get('method') != 'holdout_absolute_error_p80':
+        return None
+    try:
+        first, last = date.fromisoformat(value['from']).isoformat(), date.fromisoformat(value['through']).isoformat()
+        days, horizon = value['days'], value['horizon_days']
+        if not isinstance(days, int) or not 20 <= days <= 366 or not isinstance(horizon, int) or not 1 <= horizon <= 30 or first > last:
+            return None
+        rows = value['scopes']
+        if not isinstance(rows, list) or not 1 <= len(rows) <= 100:
+            return None
+        scopes, seen = [], set()
+        for row in rows:
+            key = row['borough'], row['category']
+            radius = row['radius']
+            if any(not isinstance(k, str) or len(k) > 100 for k in key) or key in seen or not isinstance(radius, int) or isinstance(radius, bool) or radius < 0:
+                return None
+            seen.add(key)
+            scopes.append({'borough': key[0], 'category': key[1], 'radius': radius})
+        return {'method': value['method'], 'days': days, 'from': first, 'through': last,
+                'horizon_days': horizon, 'validation_mode': 'retrospective_reconstructed', 'scopes': scopes}
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def get_model_audit(db, run):
     model_id, source = identifier(run.get("model_id")), identifier(run.get("selection_run_id"))
     fields = ("selection_run_id", "selection_date", "trained_at", "trained_from", "trained_through", "training_rows",
               "validation_mode", "prediction_statistic", "scope", "refit_days", "folds", "holdout_dates",
               "holdout_result.status", "holdout_result.metrics.mae", "holdout_result.days",
-              "baseline_holdout_result.status", "baseline_holdout_result.metrics.mae", "baseline_holdout_result.days")
+              "baseline_holdout_result.status", "baseline_holdout_result.metrics.mae", "baseline_holdout_result.days", "error_range")
     metadata = db.models.find_one({"_id": model_id, "status": "completed"}, {key: 1 for key in fields}) if model_id else None
     metadata_status = "available" if metadata else "not_recorded"
     model_source = identifier(metadata.get("selection_run_id")) if metadata else None
@@ -56,4 +82,5 @@ def get_model_audit(db, run):
             "metadata_status": metadata_status, "model": public_model, "candidates": candidates,
             "validation": period(metadata.get("folds")) if metadata else None,
             "holdout": evaluation(metadata.get("holdout_result"), metadata.get("holdout_dates")) if metadata else None,
-            "baseline_holdout": evaluation(metadata.get("baseline_holdout_result"), metadata.get("holdout_dates")) if metadata else None}
+            "baseline_holdout": evaluation(metadata.get("baseline_holdout_result"), metadata.get("holdout_dates")) if metadata else None,
+            "error_range": public_error_range(metadata.get("error_range")) if metadata else None}

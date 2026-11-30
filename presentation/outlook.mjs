@@ -72,7 +72,9 @@ export async function findComparisons(calendar, current, borough, loadRun, signa
     }
     signal?.throwIfAborted();
     const rows = selectedRows(reference);
-    if (reference.target_date === metadata.target_date && sameCoverage(currentRows, rows)
+    const categoryKeys = run => JSON.stringify([...(run.category_keys || new Set(run.forecasts.map(r=>r.complaint_type_group)))].sort());
+    const sameOther = category !== 'OTHER' || categoryKeys(current) === categoryKeys(reference);
+    if (sameOther && reference.target_date === metadata.target_date && sameCoverage(currentRows, rows)
         && rows.every(row => row.label_status === 'admitted' && Number.isSafeInteger(row.observed_count)
           && row.observed_count >= 0)) result.push(reference);
     if (result.length === 4) break;
