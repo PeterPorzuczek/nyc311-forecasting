@@ -17,6 +17,7 @@ const fmt = value => value == null ? '—' : value.toLocaleString('en-US');
  async function open(options = {}) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, isMobile: true, hasTouch: true });
   page.setDefaultTimeout(7000);
+  if (options.savedBorough) await page.addInitScript(borough => localStorage.setItem('nyc311.borough', borough), options.savedBorough);
   await page.addInitScript(now => {
    const realNow = Date.now;
    let offset = Date.parse(now) - realNow();
@@ -28,6 +29,7 @@ const fmt = value => value == null ? '—' : value.toLocaleString('en-US');
   await page.route('http://nyc311.test/**', async route => {
    const url = new URL(route.request().url());
    if (url.pathname === '/api/forecast-calendar') {
+    if (config.calendarDelay) await new Promise(resolve => setTimeout(resolve, config.calendarDelay));
     return route.fulfill(config.calendarError ? { status: 503, body: 'Unavailable' } : { json: config.calendar });
    }
    if (url.pathname === '/api/prediction-results') {
@@ -36,11 +38,12 @@ const fmt = value => value == null ? '—' : value.toLocaleString('en-US');
     return route.fulfill(config.failed.has(id) ? { status: 503, body: 'Unavailable' } : { json: config.overrides?.[id] || runs.filter(run => run.run_id === id) });
    }
    const file = { '/': 'index.html', '/styles.css': 'styles.css', '/app.js': 'app.js', '/outlook.mjs': 'outlook.mjs',
-    '/map-model.mjs': 'map-model.mjs', '/forecast-map.mjs': 'forecast-map.mjs', '/boroughs.mjs': 'boroughs.mjs', '/map.css': 'map.css', '/calendar.mjs': 'calendar.mjs' }[url.pathname];
+    '/map-model.mjs': 'map-model.mjs', '/forecast-map.mjs': 'forecast-map.mjs', '/boroughs.mjs': 'boroughs.mjs', '/map.css': 'map.css', '/calendar.mjs': 'calendar.mjs', '/routes.mjs': 'routes.mjs' }[url.pathname]
+    || (['/tomorrow','/history'].includes(url.pathname) || /^\/forecast\/\d{4}-\d{2}-\d{2}$/.test(url.pathname) ? 'index.html' : null);
    if (!file) return route.fulfill({ status: 404, body: 'Not found' });
    return route.fulfill({ contentType: file.endsWith('.css') ? 'text/css' : file.endsWith('.html') ? 'text/html' : 'text/javascript', body: fs.readFileSync('presentation/' + file, 'utf8') });
   });
-  await page.goto('http://nyc311.test/');
+  await page.goto('http://nyc311.test' + (options.path || '/'));
   return { page, config };
  }
  async function ready(page) { await page.waitForFunction(() => document.querySelector('#forecast-app').getAttribute('aria-busy') === 'false' && !document.querySelector('.outlook-view').hidden); }
@@ -49,6 +52,95 @@ const fmt = value => value == null ? '—' : value.toLocaleString('en-US');
   await page.locator(`.outlook-calendar-day[data-date="${date}"]`).click();
  }
  try {
+  const reviewChecks={};
+  for(const [key,path] of [['missingAlias','/history?run=missing'],['missingEncoded','/forecast/2026-11-26?run=missing&category=Illegal%20Parking']]) {
+   const sample=await open({path});await sample.page.getByText(/requested forecast version/).waitFor();
+   reviewChecks[key]=new URL(sample.page.url()).pathname+new URL(sample.page.url()).search;await sample.page.close();
+  }
+  const onlyRecent=await open({path:'/history',calendar:{today:'2026-11-29',tomorrow:'2026-11-30',timezone:'America/New_York',refresh_at:'2026-11-30T00:00:00-05:00',runs:metadata.filter(r=>r.target_date>='2026-11-29')}});await ready(onlyRecent.page);
+  reviewChecks.historyDefault=await onlyRecent.page.locator('.outlook-date').getAttribute('data-date');await onlyRecent.page.close();
+  const rollover=await open({path:'/forecast/2026-11-26'});await ready(rollover.page);
+  await rollover.page.locator('.outlook-date').click();await rollover.page.getByRole('button',{name:'Previous month',exact:true}).click();
+  rollover.config.calendar={...rollover.config.calendar,today:'2026-11-30',tomorrow:'2026-12-01',refresh_at:'2026-12-01T00:00:00-05:00'};
+  rollover.config.calendarDelay=300;
+  const startedRefresh=rollover.page.waitForRequest(r=>new URL(r.url()).pathname==='/api/forecast-calendar');
+  const refreshedResponse=rollover.page.waitForResponse(r=>new URL(r.url()).pathname==='/api/forecast-calendar');
+  await rollover.page.evaluate(()=>{window.setOutlookClock('2026-11-30T05:00:00.010Z');window.dispatchEvent(new Event('focus'));});
+  await startedRefresh;
+  reviewChecks.popupDuringRefresh=await rollover.page.locator('#history-calendar').isVisible();
+  reviewChecks.monthDisabledDuringRefresh=await rollover.page.getByRole('button',{name:'Previous month',exact:true,includeHidden:true}).isDisabled();
+  await refreshedResponse;await ready(rollover.page);
+  reviewChecks.popupAfterRefresh=await rollover.page.locator('#history-calendar').isVisible();
+  reviewChecks.monthAfterRefresh=await rollover.page.locator('.outlook-calendar-month').innerText();
+  reviewChecks.focusAfterRefresh=await rollover.page.evaluate(()=>document.activeElement.getAttribute('aria-label'));
+  await rollover.page.close();
+  const failedRollover=await open({path:'/forecast/2026-11-26'});await ready(failedRollover.page);await failedRollover.page.locator('.outlook-date').click();
+  failedRollover.config.calendarError=true;
+  await failedRollover.page.evaluate(()=>{window.setOutlookClock('2026-11-30T05:00:00.010Z');window.dispatchEvent(new Event('focus'));});
+  await failedRollover.page.getByText('Unable to refresh forecasts. Try again.',{exact:true}).waitFor();
+  reviewChecks.failureFocus=await failedRollover.page.locator('.outlook-retry').evaluate(n=>n===document.activeElement);await failedRollover.page.close();
+  assert.deepEqual(reviewChecks,{missingAlias:'/history?run=missing',missingEncoded:'/forecast/2026-11-26?run=missing&category=Illegal%20Parking',historyDefault:'2026-11-29',popupDuringRefresh:true,monthDisabledDuringRefresh:true,popupAfterRefresh:true,monthAfterRefresh:'October 2026',focusAfterRefresh:'Previous month',failureFocus:true});
+  checks.push({unavailableAddressPreserved:true,historyPrefersToday:true,openCalendarMidnightRefresh:true});
+  const linked = await open({path:'/forecast/2026-11-26?borough=BRONX&category=Illegal+Parking&run=fixture-26',savedBorough:'QUEENS'});
+  const linkPage = linked.page;await ready(linkPage);
+  assert.equal(await linkPage.getByRole('button',{name:'History',exact:true}).getAttribute('aria-pressed'),'true');
+  assert.equal(await linkPage.locator('.outlook-borough').inputValue(),'BRONX');
+  assert.equal(await linkPage.locator('.outlook-date').getAttribute('data-date'),'2026-11-26');
+  assert.equal(await linkPage.locator('.outlook-total').innerText(),'33');
+  assert.equal(await linkPage.locator('.outlook-category-panel tbody tr').count(),1);
+  await linkPage.locator('.outlook-borough').selectOption('QUEENS');await ready(linkPage);
+  assert.equal(new URL(linkPage.url()).searchParams.get('borough'),'QUEENS');
+  await chooseDate(linkPage,'2026-11-25');await ready(linkPage);
+  assert.equal(new URL(linkPage.url()).pathname,'/forecast/2026-11-25');
+  assert.equal(new URL(linkPage.url()).searchParams.has('run'),false);
+  await linkPage.goBack();await ready(linkPage);
+  assert.equal(await linkPage.locator('.outlook-date').getAttribute('data-date'),'2026-11-26');
+  assert.equal(new URL(linkPage.url()).searchParams.get('run'),'fixture-26');
+  await linkPage.goBack();await ready(linkPage);
+  assert.equal(await linkPage.locator('.outlook-borough').inputValue(),'BRONX');
+  await linkPage.goForward();await ready(linkPage);await linkPage.reload();await ready(linkPage);
+  assert.equal(await linkPage.locator('.outlook-borough').inputValue(),'QUEENS');
+  assert.equal(await linkPage.locator('.outlook-total').innerText(),'123');
+  await linkPage.locator('.outlook-date').click();
+  await linkPage.locator('.outlook-calendar-tomorrow').click();await ready(linkPage);
+  assert.equal(new URL(linkPage.url()).pathname,'/forecast/2026-11-30');
+  assert.equal(await linkPage.locator('.outlook-period').innerText(),'TOMORROW’S FORECAST');
+  assert.equal(await linkPage.locator('.outlook-history-map').evaluate(n=>n.open),false);
+  assert.equal(await linkPage.locator('.outlook-context-value').innerText(),'—');
+  await linkPage.locator('.outlook-date').click();
+  await linkPage.screenshot({path:'artifacts/routes-calendar-tomorrow.png'});
+  await linkPage.keyboard.press('Escape');
+  linked.config.calendar={...linked.config.calendar,today:'2026-11-30',tomorrow:'2026-12-01',refresh_at:'2026-12-01T00:00:00-05:00'};
+  const refreshResponse=linkPage.waitForResponse(r=>new URL(r.url()).pathname==='/api/forecast-calendar');
+  await linkPage.evaluate(()=>{const now=Date.now;Date.now=()=>now()+61000;window.dispatchEvent(new Event('focus'));});
+  await refreshResponse;await ready(linkPage);
+  assert.equal(new URL(linkPage.url()).pathname,'/forecast/2026-11-30');
+  assert.equal(await linkPage.locator('.outlook-period').innerText(),'TODAY’S FORECAST');
+  await linkPage.getByRole('button',{name:'Tomorrow',exact:true}).click();
+  await linkPage.getByText(/The forecast for tomorrow,.*Dec 1.*has not been published/).waitFor();
+  assert.equal(new URL(linkPage.url()).pathname,'/tomorrow');
+  await linkPage.goBack();await ready(linkPage);
+  assert.equal(await linkPage.locator('.outlook-date').getAttribute('data-date'),'2026-11-30');
+  await linkPage.locator('.outlook-date').click();
+  assert.equal(await linkPage.locator('.outlook-calendar-tomorrow').isDisabled(),true);
+  await linkPage.close();
+  for(const [path, message] of [['/forecast/2026-11-01','No published forecast'],['/forecast/2026-02-31','invalid date'],['/forecast/2026-11-26?run=nonexistent','requested forecast version']]) {
+   const absent=await open({path});await absent.page.getByText(new RegExp(message)).waitFor();
+   assert.equal(await absent.page.locator('.outlook-view').isVisible(),false);
+   assert.equal(new URL(absent.page.url()).pathname+new URL(absent.page.url()).search,path);
+   await absent.page.close();
+  }
+  const pendingRoute=await open({path:'/forecast/2026-11-26',delays:{'fixture-25':700}});await ready(pendingRoute.page);
+  await chooseDate(pendingRoute.page,'2026-11-25');await pendingRoute.page.goBack();await ready(pendingRoute.page);await pendingRoute.page.waitForTimeout(800);
+  assert.equal(await pendingRoute.page.locator('.outlook-date').getAttribute('data-date'),'2026-11-26');
+  assert.equal(await pendingRoute.page.locator('.outlook-total').innerText(),fmt(runAt('2026-11-26').forecast_total));
+  await pendingRoute.page.close();
+  const allCityLink=await open({path:'/tomorrow',savedBorough:'BRONX'});await ready(allCityLink.page);
+  assert.equal(await allCityLink.page.locator('.outlook-borough').inputValue(),'');await allCityLink.page.close();
+  const emptyVersion=await open({path:'/history?run=missing',calendar:{today:'2026-11-29',tomorrow:'2026-11-30',timezone:'America/New_York',refresh_at:'2026-11-30T00:00:00-05:00',runs:[]}});
+  await emptyVersion.page.getByText(/requested forecast version/).waitFor();
+  assert.equal(await emptyVersion.page.locator('.outlook-view').isVisible(),false);await emptyVersion.page.close();
+  checks.push({sharedRoutesAndReload:true,backForwardAndCancellation:true,explicitUnavailableLinks:true,tomorrowInHistory:true,fixedDateSurvivesRollover:true});
   const refreshedPicker = await open();const pickerPage = refreshedPicker.page;await ready(pickerPage);
   await pickerPage.getByRole('button', {name:'History',exact:true}).click();await ready(pickerPage);
   await pickerPage.locator('.outlook-date').click();await pickerPage.keyboard.press('ArrowLeft');
@@ -79,7 +171,7 @@ const fmt = value => value == null ? '—' : value.toLocaleString('en-US');
   assert.equal(await available.isEnabled(), true);
   assert.equal(await available.evaluate(n => getComputedStyle(n).backgroundColor), 'rgb(255, 234, 209)');
   assert.equal(await historyPage.locator('.outlook-calendar-day[data-date="2026-11-22"]').isDisabled(), true);
-  assert.equal(await historyPage.locator('.outlook-calendar-day[data-date="2026-11-30"]').isDisabled(), true);
+  assert.equal(await historyPage.locator('.outlook-calendar-day[data-date="2026-11-30"]').isEnabled(), true);
   await historyPage.getByRole('button', { name: 'Next month', exact: true }).click();
   await historyPage.getByRole('button', { name: 'Next month', exact: true }).click();
   assert.equal(await historyPage.locator('.outlook-calendar-month').innerText(), 'January 2027');
@@ -313,15 +405,17 @@ const fmt = value => value == null ? '—' : value.toLocaleString('en-US');
   const empty = await open({ calendar: { today: '2026-11-29', tomorrow: '2026-11-30', timezone: 'America/New_York', refresh_at: '2026-11-30T00:00:00-05:00', runs: [] } });
   await empty.page.getByText(/has not been published yet/).waitFor();
   await empty.page.getByRole('button', { name: 'History', exact: true }).click();
-  await empty.page.getByText('No completed historical forecasts are available.', { exact: true }).waitFor();
+  await empty.page.getByText('No published forecasts are available.', { exact: true }).waitFor();
   assert.equal(await empty.page.locator('.outlook-date').isDisabled(), true);
   checks.push({ emptyCalendar: true });await empty.page.close();
   const firstDay = await open({ calendar: { today: '2026-11-29', tomorrow: '2026-11-30', timezone: 'America/New_York', refresh_at: '2026-11-30T00:00:00-05:00', runs: [metadata[0]] }, delays: { [future.run_id]: 600 } });
   await firstDay.page.getByText('Loading forecast…', { exact: true }).waitFor();
   await firstDay.page.getByRole('button', { name: 'History', exact: true }).click();
-  await firstDay.page.getByText('No completed historical forecasts are available.', { exact: true }).waitFor();
+  await ready(firstDay.page);
+  assert.equal(await firstDay.page.locator('.outlook-period').innerText(), 'TOMORROW’S FORECAST');
+  assert.equal(new URL(firstDay.page.url()).pathname, '/forecast/2026-11-30');
   assert.equal(await firstDay.page.locator('#forecast-app').getAttribute('aria-busy'), 'false');
-  checks.push({ cancelLoadingIntoEmptyHistory: true });await firstDay.page.close();
+  checks.push({ tomorrowOnlyHistoryDuringPendingLoad: true });await firstDay.page.close();
   const delayedComparison = await open({ delays: { [reference.run_id]: 800 } });
   await delayedComparison.page.locator('#forecast-map').waitFor();
   await delayedComparison.page.locator('.at-type-select').selectOption('Illegal Parking');await ready(delayedComparison.page);

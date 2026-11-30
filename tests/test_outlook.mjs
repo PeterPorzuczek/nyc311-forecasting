@@ -14,13 +14,15 @@ const calendar = { today: '2026-11-29', tomorrow: '2026-11-30', runs: [
 test('tomorrow is exact; a missing publication does not reuse today or a previous run', () => {
   assert.equal(selectPublication(calendar, 'tomorrow')?.run_id, 'tomorrow-new');
   assert.equal(selectPublication({ ...calendar, tomorrow: '2026-12-01' }, 'tomorrow'), null);
-  assert.equal(selectPublication(calendar, 'tomorrow', null, 'last-monday')?.run_id, 'tomorrow-new');
+  assert.equal(selectPublication(calendar, 'tomorrow', null, 'last-monday'), null);
 });
 
-test('history keeps versions accessible, but date navigation contains unique past dates only', () => {
-  assert.deepEqual(historicalDates(calendar), ['2026-11-29', '2026-11-23', '2026-11-16']);
+test('history includes published Tomorrow and keeps versions accessible without substituting missing runs', () => {
+  assert.deepEqual(historicalDates(calendar), ['2026-11-30', '2026-11-29', '2026-11-23', '2026-11-16']);
+  assert.deepEqual(historicalDates({...calendar,runs:[...calendar.runs,{target_date:'2026-12-01'}]}), historicalDates(calendar));
   assert.equal(selectPublication(calendar, 'history', '2026-11-23', 'last-monday-old').run_id, 'last-monday-old');
   assert.equal(selectPublication(calendar, 'history', '2026-10-01'), null);
+  assert.equal(selectPublication(calendar, 'history', '2026-11-23', 'nonexistent'), null);
 });
 
 test('comparison candidates are matching weekdays, before the forecast, with one latest version per date', () => {
