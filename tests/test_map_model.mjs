@@ -62,5 +62,6 @@ test('full results always contains 36 unique groups with unavailable invalid or 
   assert.equal(rows.find(r => r.borough === 'BRONX' && r.complaint_type_group === 'Illegal Parking').y_pred, null);
   assert.equal(rows.find(r => r.borough === 'QUEENS' && r.complaint_type_group === 'OTHER').observed_count, 2);
   const zero = fixture();zero.forecasts[0].y_pred = 0;zero.forecasts[0].observed_count = 0;zero.forecasts[0].label_status = 'provisional';
-  assert.deepEqual(completeRows(zero)[0], { borough: 'BRONX', complaint_type_group: 'OTHER', y_pred: 0, observed_count: 0, label_status: 'provisional' });
+  assert.deepEqual(completeRows(zero).find(r => r.borough === 'BRONX' && r.complaint_type_group === 'OTHER'),
+    { borough: 'BRONX', complaint_type_group: 'OTHER', y_pred: 0, observed_count: 0, label_status: 'provisional' });
 });

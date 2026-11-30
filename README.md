@@ -213,12 +213,14 @@ Share links use `/tomorrow` for the rolling next New York day and `/forecast/YYY
 Frontend checks (Node 20+; no Node dependency is needed in production):
 
 ```sh
-node --test tests/test_outlook.mjs tests/test_map_model.mjs tests/test_calendar.mjs tests/test_routes.mjs
+node --test tests/test_outlook.mjs tests/test_map_model.mjs tests/test_calendar.mjs tests/test_routes.mjs tests/test_model_details.mjs
 # Optional browser checks with an installed Playwright package and Chromium:
 node tests/check_outlook_browser.cjs /absolute/path/to/playwright
 ```
 
 Browser checks use synthetic aggregate fixtures and intercepted local responses; they do not contact production, MongoDB or Jenkins. Python calendar/HTTP tests use the reserved native Mongo test fixtures described above.
+
+The collapsed **Model & publication details** section identifies the actual algorithm, explains the saved selection decision, and compares candidate selection MAE. CatBoost is shown as a candidate even when a statistical baseline wins. Reused models point to their original selection run, with training history and separate holdout evaluation. Evidence is read from existing `models` and `model_runs` records; no console dumps, extra training or historical backfills are needed. Missing metadata is shown explicitly. The record covers the whole published model and does not change with borough/category filters.
 
 Tomorrow includes an SVG borough map and a visible **Request type** filter. Filtering a type keeps all five borough counts visible, while selecting a location changes its profile and share of the NYC total. The filter also scopes checked weekday comparisons. History has the same map in a collapsed section below **Requests by category**; its category and location filters update the table and summary too. A reset beside the table restores all categories even while the map is collapsed. The historical map shows the selected publication's forecasts and same-day observations, including clearly labeled provisional counts. UNKNOWN counts remain outside the map and are included in city totals. Missing or invalid group coverage is displayed as unavailable rather than zero.
 
