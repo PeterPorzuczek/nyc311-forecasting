@@ -18,6 +18,22 @@
 #forecast-app .outlook-date-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;max-width:400px;margin-bottom:16px;align-items:center}
 #forecast-app .outlook-date-nav select{min-width:0;width:100%}
 #forecast-app .outlook-date-nav button{padding:6px}
+#forecast-app .outlook-calendar-picker{min-width:0}
+#forecast-app .outlook-date{width:100%;font-size:14px}
+#forecast-app .outlook-calendar{position:fixed;inset:0;margin:auto;width:min(360px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:16px;border:1px solid var(--outlook-border);border-radius:14px;background:var(--outlook-panel);color:var(--outlook-ink);box-shadow:0 18px 70px #0004}
+#forecast-app .outlook-calendar::backdrop{background:#17243740}
+#forecast-app .outlook-calendar-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+#forecast-app .outlook-calendar-close{width:40px;border:0;font-size:24px}
+#forecast-app .outlook-calendar-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;margin:12px 0}
+#forecast-app .outlook-calendar-month{text-align:center;font-size:17px;font-weight:600}
+#forecast-app .outlook-calendar-weekdays,#forecast-app .outlook-calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+#forecast-app .outlook-calendar-weekdays{text-align:center;font-size:11px;color:var(--outlook-muted);margin-bottom:7px}
+#forecast-app .outlook-calendar-day{min-width:0;min-height:40px;padding:0;font-size:14px;border:1px solid transparent;font-variant-numeric:tabular-nums}
+#forecast-app .outlook-calendar-day:not(:disabled){background:light-dark(#ffead1,#68401a);color:light-dark(#854000,#ffe5c8);font-weight:600}
+#forecast-app .outlook-calendar-day[aria-pressed=true]{border:2px solid var(--outlook-brand);box-shadow:inset 0 0 0 1px var(--outlook-panel)}
+#forecast-app .outlook-calendar-day:disabled{background:transparent;color:var(--outlook-muted);opacity:.55}
+#forecast-app .outlook-calendar-legend{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--outlook-muted);margin-top:15px}
+#forecast-app .outlook-calendar-legend span{width:12px;height:12px;border-radius:3px;background:light-dark(#ffead1,#68401a);border:1px solid light-dark(#c77220,#e9a55c)}
 #forecast-app .outlook-hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:26px;background:var(--outlook-panel);border:1px solid var(--outlook-border);border-radius:12px;padding:26px;align-items:center}
 #forecast-app .outlook-kicker{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--outlook-muted);margin-bottom:12px}
 #forecast-app .outlook-kicker strong{font-weight:600;color:var(--outlook-brand);background:var(--outlook-active);padding:3px 9px;border-radius:5px}
@@ -31,6 +47,7 @@
 #forecast-app .outlook-section-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap;margin:24px 0 12px}
 #forecast-app .outlook-section-head h3{font-size:18px;font-weight:600}
 #forecast-app .outlook-section-head span{font-size:12px;color:var(--outlook-muted)}
+#forecast-app .outlook-category-reset{font-size:12px;color:var(--outlook-brand);background:var(--outlook-active)}
 #forecast-app .outlook-category-panel{background:var(--outlook-panel);border:1px solid var(--outlook-border);border-radius:10px;overflow:hidden}
 #forecast-app table{border-collapse:collapse;width:100%;font-size:14px;color:var(--outlook-ink)}
 #forecast-app th,#forecast-app td{text-align:left;padding:15px 18px;border-bottom:1px solid var(--outlook-border);vertical-align:middle}
@@ -44,6 +61,11 @@
 #forecast-app .outlook-status{font-size:13px;color:var(--outlook-muted);margin:14px 0 0}
 #forecast-app .outlook-status[data-status=provisional]{color:var(--outlook-caution)}
 #forecast-app .outlook-context-details,#forecast-app .outlook-full-results,#forecast-app .outlook-technical{margin-top:14px;border:1px solid var(--outlook-border);border-radius:8px;background:var(--outlook-panel);padding:0 16px}
+#forecast-app .outlook-history-map{margin-top:14px;border:1px solid var(--outlook-border);border-radius:10px;background:var(--outlook-panel);overflow:hidden}
+#forecast-app .outlook-history-map>summary{padding:12px 16px}
+#forecast-app .outlook-history-map #forecast-map .at-explorer{border-inline:0;border-radius:0}
+#forecast-app .outlook-history-map #forecast-map .at-unknown,#forecast-app .outlook-history-map #forecast-map .at-issued,#forecast-app .outlook-history-map #forecast-map .at-source{margin-left:16px;margin-right:16px}
+#forecast-app .outlook-history-map #forecast-map .at-source{margin-bottom:12px}
 #forecast-app summary{cursor:pointer;min-height:48px;padding:12px 0;font-size:13px}
 #forecast-app .outlook-weekday-rows{padding-bottom:12px}
 #forecast-app .outlook-weekday-row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;padding:7px 0;font-variant-numeric:tabular-nums}
