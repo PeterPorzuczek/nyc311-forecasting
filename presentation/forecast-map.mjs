@@ -133,8 +133,8 @@ export function mountForecastMap(root, { onBorough, onCategory }) {
   return { resize: () => renderMap(), update(options) {
     const animate = current && (current.borough !== options.borough || current.category !== options.category);
     current = options;
-    const { run, borough, category, dateLabel, issuedLabel, referenceLabel, referenceValue, comparisonNote, mode = 'tomorrow' } = options;
-    const observed = (place, type = category) => mode === 'history' ? measure(run, place, type, 'observed_count') : null;
+    const { run, borough, category, dateLabel, issuedLabel, referenceLabel, referenceValue, comparisonNote, dateContext, mode = 'tomorrow' } = options;
+    const observed = (place, type = category) => mode !== 'tomorrow' ? measure(run, place, type, 'observed_count') : null;
     const zoomed = !category && features.some(feature => feature.key === borough);
     const visibleFeatures = zoomed ? features.filter(feature => feature.key === borough) : features;
     const hasObserved = visibleFeatures.some(feature => observed(feature.key) != null);
@@ -142,7 +142,10 @@ export function mountForecastMap(root, { onBorough, onCategory }) {
     root.classList.toggle('has-observed', hasObserved);
     $('.at-observed-legend').hidden = !(hasObserved || hasCategoryObserved || observed('UNKNOWN') != null);
     $('.at-date').hidden = mode === 'history';
-    $('.at-mapbar h3').textContent = mode === 'history' ? hasObserved ? 'Forecast & observed by borough' : 'Forecast by borough' : 'Where to expect requests';
+    root.classList.toggle('is-previous', mode === 'previous');
+    $('.at-date > span').textContent = mode === 'previous' ? 'PREVIOUS FORECAST' : 'FORECAST FOR TOMORROW';
+    $('.at-date > p').textContent = mode === 'previous' ? dateContext : 'Expected NYC 311 service requests, one day ahead.';
+    $('.at-mapbar h3').textContent = mode !== 'tomorrow' ? hasObserved ? 'Forecast & observed by borough' : 'Forecast by borough' : 'Where to expect requests';
     $('.at-mix-header h3').textContent = hasCategoryObserved ? 'Forecast & observed by category' : 'What makes up the forecast';
     const selectedCategory = categories.find(item => item.key === category), name = selectedCategory?.name || 'All requests';
     const total = measure(run, borough, category), city = measure(run, '', category), scope = measure(run, borough);
