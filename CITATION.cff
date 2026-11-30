@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "Please cite the exact software release and the companion operations release."
+title: "Daily event forecasting methodology and NYC311 reference application"
+type: software
+authors:
+  - family-names: Porzuczek
+    given-names: Piotr
+    affiliation: University of Gdansk
+    email: piotr.porzuczek@ug.edu.pl
+version: 1.0.0
+license: MIT
+repository-code: "https://github.com/PeterPorzuczek/nyc311-forecasting"
+url: "https://github.com/PeterPorzuczek/nyc311-forecasting/releases/tag/v1.0.0"

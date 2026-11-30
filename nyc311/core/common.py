@@ -119,6 +119,7 @@ class Config:
     source: str = "nyc311:erm2-nwe9"
     source_start_date: str = "2020-01-01"
     business_timezone: str = "America/New_York"
+    holiday_calendar: str = "us_federal"
     categories: list = field(default_factory=lambda: ["Noise - Residential", "Noise - Street/Sidewalk", "Noise - Commercial", "Illegal Parking", "Blocked Driveway"])
     boroughs: list = field(default_factory=lambda: ["BRONX", "BROOKLYN", "MANHATTAN", "QUEENS", "STATEN ISLAND"])
     unknown_policy: str = "include"
@@ -167,6 +168,8 @@ class Config:
     mongo_timeout_ms: int = 5000
 
     def validate(self):
+        if self.holiday_calendar not in ("us_federal", "none"):
+            raise ConfigError("holiday_calendar must be us_federal or none")
         if not isinstance(self.write_batch_size, int) or not 1 <= self.write_batch_size <= 1000:
             raise ConfigError("write_batch_size must be an integer in 1..1000")
         if self.maturity_hour_check_min_count < 1 or not 1 <= self.maturity_min_active_hours <= 23:
@@ -200,7 +203,8 @@ class Config:
     def hash(self):
         data = asdict(self)
 
-        for key, default in (("catboost_loss", "Poisson"), ("catboost_feature_set", "legacy"), ("catboost_offset", False)):
+        for key, default in (("catboost_loss", "Poisson"), ("catboost_feature_set", "legacy"),
+                             ("catboost_offset", False), ("holiday_calendar", "us_federal")):
             if data[key] == default:
                 del data[key]
         return digest(data)

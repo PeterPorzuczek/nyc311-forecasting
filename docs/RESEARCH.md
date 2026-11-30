@@ -45,14 +45,14 @@ See [the cross repository instructions](https://github.com/PeterPorzuczek/nyc311
 | Boundary | Current contract | Changes needed for another use |
 | --- | --- | --- |
 | Event adapter | event_id, created_at, area and category become a regular daily panel | Map identity and labels, resolve conflicting revisions and justify date completeness |
-| Daily panel | date, borough, complaint_type_group and request_count, one row per configured group and day | Retain compatibility names or change every consumer together |
+| Daily panel | event_forecast exports date, area, category and count | The shared model adapter preserves legacy internal names |
 | Missing observations | Unadmitted labels remain missing, observed counts remain separate | Supply a source specific admission policy, never infer complete coverage from absent records |
 | Model | fit(panel), then predict(panel, target_date, through) in config.groups order | Register the candidate and review selection policy, dependencies and artifact compatibility |
-| Calendar | Dates follow the configured timezone, holidays are United States federal holidays | Adapt holiday features for another jurisdiction |
+| Calendar | Explicit timezone and none or us_federal holiday policy | Select none outside the US or add and test a different calendar |
 | Publication | Finite nonnegative values become integer group counts before totals | Continuous targets need a different output contract |
 | Viewer | Borough geography and NYC request categories | Replace maps, labels and result interpretation |
 
-The new nyc311/preparation/event_panel.py adapter accepts explicit complete dates. It
+The event_forecast/panel.py core and compatible NYC adapter accept explicit complete dates. It
 deduplicates repeated identities only when their date and group agree. Conflicting
 identities fail. Events outside the declared dates or groups fail. A complete
 empty day becomes zero. An incomplete day keeps its observed count but has no
@@ -105,6 +105,20 @@ A release archive and software DOI can provide stable citation. Preserve researc
 input and result artifacts with their checksums and access conditions.
 
 The prospective thirty day study, independent adoption, resource cost measurements
-and another real data domain remain future work. Passing local tests does not
+remain future work. The archived GitHub Issues example demonstrates an additional
+real domain through the offline path, not through a second live deployment. Passing local tests does not
 establish those results. The synthetic example supports inspectability and a
-limited demonstration of code reuse.
+smoke check. See docs/ADAPTING_DATA.md for the real source reproduction route.
+
+
+## Retained NYC snapshot replay
+
+docs/results/nyc_snapshot_replay.json reports all three fixed candidates on the
+original 36 group snapshot. It uses no new tuning trials. The four weekday mean
+reproduces validation MAE 38.716931 and holdout MAE 41.700397. The frozen CatBoost
+offset reproduces 38.890873 and 41.377976. The last matching weekday has validation
+MAE 48.103836 and holdout MAE 52.012897. The original decision remains unchanged.
+The holdout had already been inspected in the earlier study and is not a fresh
+independent test. The snapshot is retained privately. Public aggregate metrics
+and hashes support audit, while exact raw NYC replay requires that snapshot.
+This development replay is distinct from the clean release verification assets.

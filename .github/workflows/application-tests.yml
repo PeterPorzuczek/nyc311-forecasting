@@ -1,0 +1,38 @@
+name: Application verification
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-mongo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        run: python -m pip install -r requirements.lock -r requirements-test.lock
+      - name: Fetch pinned native MongoDB
+        run: |
+          curl --fail --retry 3 -o "$RUNNER_TEMP/mongodb.tgz" https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2404-8.0.17.tgz
+          echo "fe7bccea2ac1eed16867e9ae5a60481455ee30796f285fe67d0d02a6c2abbdda  $RUNNER_TEMP/mongodb.tgz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/mongodb.tgz" -C "$RUNNER_TEMP"
+      - name: Execute native database and application checks
+        run: python scripts/ci_check.py --mongod "$RUNNER_TEMP/mongodb-linux-x86_64-ubuntu2404-8.0.17/bin/mongod" --output artifacts/ci
+      - name: Preserve exact revision evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: application-evidence-${{ github.sha }}
+          path: artifacts/ci
+          if-no-files-found: error

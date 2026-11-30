@@ -16,7 +16,7 @@ from nyc311.preparation.feature_engineer import CATEGORICAL, FeatureEngineer
 
 def test_legacy_config_hash_unchanged(config):
     original = asdict(config)
-    for key in ["catboost_loss", "catboost_feature_set", "catboost_offset"]:
+    for key in ["catboost_loss", "catboost_feature_set", "catboost_offset", "holiday_calendar"]:
         del original[key]
     assert config.hash == digest(original)
 

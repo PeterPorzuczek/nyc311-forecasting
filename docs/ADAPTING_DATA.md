@@ -9,7 +9,7 @@ service for another source is a separate integration step described below.
 | Goal | Entry point | Required changes |
 | --- | --- | --- |
 | Inspect the workflow | Bundled synthetic example | Install the pinned Python environment |
-| Compare models on another event export | nyc311.modeling.example with your CSV and coverage file | Map identities, timestamps, area labels and categories |
+| Compare models on another event export | python -m event_forecast example with your CSV and coverage file | Map identities, timestamps, area labels and categories |
 | Operate another live source | Application stage CLIs and a separate ops deployment | Implement acquisition, revision and admission rules, then adapt presentation |
 
 The example and verification commands are optional tools on main. Jenkins does
@@ -53,20 +53,24 @@ Start with the existing coverage schema in
 | data_kind | synthetic for invented fixtures or user_supplied for your export |
 | timezone | IANA timezone used to assign events to local dates |
 | areas | Ordered list of accepted area labels |
-| categories | Ordered selected categories, excluding the automatic OTHER group |
+| categories | Declared category labels |
+| groups | Explicit ordered area and category pairs, with no automatic extra group |
+| holiday_calendar | none or us_federal, independent of timezone |
+| experiment | Recorded split sizes, maturity lag and fixed candidate settings |
 | start_date and end_date | Inclusive calendar bounds of the panel |
 | complete_dates | Dates for which a complete export has actually been established |
 
-Every configured area and category combination appears on every panel date.
-OTHER is included for each area even if it has no events. Categories and areas
-must be nonempty, distinct labels and must match the CSV exactly. Do not put
-OTHER into categories because the application adds it itself.
+Every explicit group appears on every panel date. Use groups for a new dataset.
+Only the bundled data_kind synthetic fixture retains the former default groups
+and US calendar for compatibility. Other exports must supply both groups and
+holiday_calendar. The GitHub example declares only its two issue groups.
+Categories and areas must match the CSV exactly.
 
 An absent event can mean zero only for a complete date. Do not create
 complete_dates by looking at which dates have CSV rows. Confirm source coverage
 through export counts, pagination records or another source specific method.
 The generic adapter retains observed_count on incomplete dates and leaves
-request_count missing.
+count missing.
 
 The example runner requires a completely observed window. It refuses a window
 with missing labels. Select a verified contiguous interval, preferably at least
@@ -87,8 +91,8 @@ python main.py example --events ../my-event-data/events.csv --coverage ../my-eve
 
 The output directory must not already exist. This command does not use .env,
 MongoDB, the NYC API or Jenkins. It fits the existing three candidates using the
-small example settings, then evaluates only the selected candidate on the later
-holdout. It is an entry point for an inspectable experiment, not a replacement
+recorded example settings. It saves selection.json before evaluating all three
+candidates on the later holdout. The extra scores never alter the frozen selection. It is an entry point for an inspectable experiment, not a replacement
 for the production six month evaluation profile.
 
 Read report.json for the actual configuration, source hashes, code revision,
@@ -98,18 +102,18 @@ depth 4 and one CPU thread in this example. Production model settings remain in
 the normal configuration files. Changing experimental settings requires a new
 recorded experiment and an untouched evaluation period.
 
-The output includes panel.csv, validation.csv, holdout.csv, forecasts.csv and a
+The output includes panel.csv, validation.csv, holdout.csv, holdout_comparison.csv, forecasts.csv and a
 static index.html. Forecasts are integer counts per group. The default example
 uses a two day admission lag, so the target lies three days beyond the final data
 date. Read this effective horizon before interpreting an error or forecast.
 
 ## 4. Know what is still specific to the original application
 
-The internal panel retains borough and complaint_type_group as compatibility
-column names. In this CSV experiment those columns hold your area and category
-labels. The features still use United States federal holidays. Another timezone
-does not change that holiday calendar. Adapt nyc311/preparation/feature_engineer.py when
-those calendar assumptions do not fit your use case.
+The public event_forecast.panel API and exported CSVs use area, category and
+count. The shared model internals retain borough, complaint_type_group and
+request_count behind a compatibility adapter. This preserves existing NYC model
+artifacts. Set holiday_calendar to none to disable US holiday indicators. Timezone
+and holiday policy are separate settings. The default NYC calendar is unchanged.
 
 The output contract assumes nonnegative event counts. Continuous targets,
 additional grouping dimensions and other sampling frequencies need code changes.
@@ -148,3 +152,34 @@ tree hash can detect unpublished changes, but cannot reconstruct them.
 
 The [research guide](RESEARCH.md) maps implemented properties to tests and explains
 which claims still require real deployment measurements.
+
+
+## 7. Reproduce a real second source
+
+[GitHub Issues](../examples/github_issues_v1/README.md) provides public issue creation
+events from CPython and pandas. The archive has explicit UTC coverage and disables
+US holidays. The area dimension contains repository names. The category is issue.
+It uses the same feature and model implementation as the NYC application.
+
+```sh
+python -m event_forecast example --events examples/github_issues_v1/events.csv --coverage examples/github_issues_v1/coverage.json --output ../github-results
+```
+
+This command is fully offline after installation. To make a fresh export instead:
+
+```sh
+python -m event_forecast export-github --repository python/cpython --repository pandas-dev/pandas --start 2026-05-01 --end 2026-10-31 --output ../github-export
+```
+
+GH_TOKEN or GITHUB_TOKEN is optional and is never written to the export. Only
+public repositories are accepted. Search queries are split by month and further
+split if the 1000 result limit is exceeded. Incomplete results, repeated IDs,
+incorrect groups and changed page counts prevent coverage publication. Counts are
+checked again after each partition. Export completeness describes the indexed
+public records visible at extraction. It cannot prove historical visibility or
+preserve issues deleted before extraction. No titles, bodies or user profiles are
+retained. A future query may return different data.
+
+Keep the archived event file and coverage file to reproduce the reported numbers.
+Do not treat requerying a mutable API as exact reproduction. The supplied synthetic
+fixture remains a small smoke check and is not an accuracy experiment.

@@ -1,0 +1,114 @@
+{
+  "schema_version": "github-event-export-v1",
+  "started_at": "2026-11-30T22:36:41.042156+00:00",
+  "finished_at": "2026-11-30T22:38:30.778415+00:00",
+  "events": 3205,
+  "endpoint": "https://api.github.com/search/issues",
+  "api_version": "2022-11-28",
+  "partitions": [
+    {
+      "repository": "python/cpython",
+      "query": "repo:python/cpython is:issue created:2026-05-01..2026-05-31",
+      "api_total": 370,
+      "unique_events": 370,
+      "pages": 4,
+      "count_rechecked": true
+    },
+    {
+      "repository": "python/cpython",
+      "query": "repo:python/cpython is:issue created:2026-06-01..2026-06-30",
+      "api_total": 436,
+      "unique_events": 436,
+      "pages": 5,
+      "count_rechecked": true
+    },
+    {
+      "repository": "python/cpython",
+      "query": "repo:python/cpython is:issue created:2026-07-01..2026-07-31",
+      "api_total": 489,
+      "unique_events": 489,
+      "pages": 5,
+      "count_rechecked": true
+    },
+    {
+      "repository": "python/cpython",
+      "query": "repo:python/cpython is:issue created:2026-08-01..2026-08-31",
+      "api_total": 421,
+      "unique_events": 421,
+      "pages": 5,
+      "count_rechecked": true
+    },
+    {
+      "repository": "python/cpython",
+      "query": "repo:python/cpython is:issue created:2026-09-01..2026-09-30",
+      "api_total": 400,
+      "unique_events": 400,
+      "pages": 4,
+      "count_rechecked": true
+    },
+    {
+      "repository": "python/cpython",
+      "query": "repo:python/cpython is:issue created:2026-10-01..2026-10-31",
+      "api_total": 692,
+      "unique_events": 692,
+      "pages": 7,
+      "count_rechecked": true
+    },
+    {
+      "repository": "pandas-dev/pandas",
+      "query": "repo:pandas-dev/pandas is:issue created:2026-05-01..2026-05-31",
+      "api_total": 32,
+      "unique_events": 32,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "pandas-dev/pandas",
+      "query": "repo:pandas-dev/pandas is:issue created:2026-06-01..2026-06-30",
+      "api_total": 55,
+      "unique_events": 55,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "pandas-dev/pandas",
+      "query": "repo:pandas-dev/pandas is:issue created:2026-07-01..2026-07-31",
+      "api_total": 91,
+      "unique_events": 91,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "pandas-dev/pandas",
+      "query": "repo:pandas-dev/pandas is:issue created:2026-08-01..2026-08-31",
+      "api_total": 57,
+      "unique_events": 57,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "pandas-dev/pandas",
+      "query": "repo:pandas-dev/pandas is:issue created:2026-09-01..2026-09-30",
+      "api_total": 73,
+      "unique_events": 73,
+      "pages": 1,
+      "count_rechecked": true
+    },
+    {
+      "repository": "pandas-dev/pandas",
+      "query": "repo:pandas-dev/pandas is:issue created:2026-10-01..2026-10-31",
+      "api_total": 89,
+      "unique_events": 89,
+      "pages": 1,
+      "count_rechecked": true
+    }
+  ],
+  "events_sha256": "bb881ddb250e29e325c4f5a2aaedcd134afbc3d4e7af7450fe1507e448ebcf4d",
+  "coverage_sha256": "4b81cebb92c3c7d669ce2ffa0ffe564a779313f4460d26dbd1861ad54ef80356",
+  "limitations": [
+    "Search visibility at extraction is not a historical source snapshot",
+    "Deleted, transferred or unindexed issues can change a future export",
+    "Equal counts do not prove an immutable source",
+    "No issue titles, bodies, authors or comments are retained"
+  ]
+}

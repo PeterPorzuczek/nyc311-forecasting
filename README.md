@@ -1,4 +1,14 @@
-# NYC311 — daily service request forecasting
+# Daily event forecasting and NYC311 reference application
+
+[Versioned releases](https://github.com/PeterPorzuczek/nyc311-forecasting/releases)
+provide source archives and verification evidence. The MIT licensed application
+includes the neutral event_forecast preparation API and an offline experiment
+interface. The scheduled NYC integration remains under nyc311.
+
+A [real GitHub Issues example](examples/github_issues_v1/README.md) demonstrates
+reuse with software project events. It has archived inputs, explicit completeness,
+UTC dates and no US holidays. [Related tools](docs/RELATED_TOOLS.md) explain the scope.
+The application CI exercises a real isolated MongoDB, including process restart.
 
 Start with [setup and execution](#setup-and-execution) to run the NYC application.
 Use [another event dataset](docs/ADAPTING_DATA.md) for an isolated CSV experiment
@@ -58,6 +68,7 @@ for the responsibility boundaries, commands and migration from earlier entry poi
 
 ```text
 main.py
+event_forecast/      Neutral panel API, checked GitHub export and offline experiments
 nyc311/
     ingestion/       API reads, backfill, revisions and data admission
     preparation/     Daily panels and model features

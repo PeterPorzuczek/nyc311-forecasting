@@ -18,9 +18,11 @@ def holidays(year):
     return set(USFederalHolidayCalendar().holidays(f"{year-1}-01-01", f"{year+1}-12-31").date)
 
 
-def calendar(date_value):
+def calendar(date_value, holiday_calendar="us_federal"):
     value = day(date_value)
-    known = holidays(value.year)
+    if holiday_calendar not in ("us_federal", "none"):
+        raise ValueError("Unknown holiday calendar")
+    known = holidays(value.year) if holiday_calendar == "us_federal" else set()
     phase = 2 * np.pi * (value.timetuple().tm_yday - 1) / 365.25
     return {"dow": value.weekday(), "weekend": int(value.weekday() >= 5), "month": value.month,
             "year_sin": np.sin(phase), "year_cos": np.cos(phase),
@@ -40,7 +42,8 @@ class FeatureEngineer:
         for area, cat in self.cfg.groups:
             series = grouped.get((area, cat), pd.DataFrame(columns=["date", "request_count"]))
             values = {r.date: float(r.request_count) for r in series.itertuples() if pd.notna(r.request_count)}
-            row = {"date": target.isoformat(), "borough": area, "complaint_type_group": cat, **calendar(target)}
+            row = {"date": target.isoformat(), "borough": area, "complaint_type_group": cat,
+                   **calendar(target, self.cfg.holiday_calendar)}
             for lag in LAGS:
                 row[f"lag_{lag}"] = values.get((target - timedelta(days=lag)).isoformat(), np.nan)
             for lag in (0, 1, 2, 6):
