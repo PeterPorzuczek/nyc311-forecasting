@@ -1,10 +1,11 @@
 # NYC311 — daily service request forecasting
 
-For a small executable example, extension contracts and an evidence map, start
-with [research use and reproducibility](docs/RESEARCH.md). The
-[offline fixture](examples/service_requests/README.md) runs without MongoDB or
-API access and uses the existing model selection code. It is synthetic evidence
-of software behavior, not an additional forecasting benchmark.
+Start with [setup and execution](#setup-and-execution) to run the NYC application.
+Use [another event dataset](docs/ADAPTING_DATA.md) for an isolated CSV experiment
+and a guide to the changes needed for a new live source. The
+[research guide](docs/RESEARCH.md) describes reproducibility and verification.
+These optional tools share main with the application and are not part of the
+scheduled production chain.
 
 The pipeline compares one shared **CatBoostRegressor** across boroughs and complaint
 categories with two simple baselines: the last available matching weekday and the

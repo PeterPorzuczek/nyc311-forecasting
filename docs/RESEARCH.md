@@ -6,6 +6,11 @@ publication and evaluation. Jenkins definitions and deployment scripts are in
 Both repositories are needed to reproduce scheduled operation. The application
 commands can also be used without Jenkins.
 
+For a practical recipe using your own event export, read
+[Adapting the project to another event dataset](ADAPTING_DATA.md).
+The example and checks are maintained on main. Record exact commits for research
+instead of depending on a permanent experimental branch.
+
 ## Start with a small executable example
 
 Create the environment with Python 3.12 and scripts/bootstrap.py --test. Then run:

@@ -43,3 +43,6 @@ column names. OTHER is always included. Resolve unknown labels and revisions
 explicitly before calling the adapter. The calendar features still use United
 States holidays. The example demonstrates reuse of preparation and model code,
 not general support for every domain or a second production deployment.
+
+Follow the [adaptation guide](../../docs/ADAPTING_DATA.md) for your own CSV schema,
+coverage decisions and the boundaries of a complete source integration.
