@@ -59,6 +59,9 @@
 #forecast-app td:nth-child(2){font-weight:600;font-size:23px;color:var(--outlook-brand)}
 #forecast-app td:nth-child(4){font-size:13px;color:var(--outlook-muted);font-variant-numeric:tabular-nums}
 #forecast-app .outlook-cell-label{display:none}
+#forecast-app .category-label{display:inline-flex;align-items:center;gap:9px;min-width:0;max-width:100%;text-align:left}
+#forecast-app .category-label>span{min-width:0;overflow-wrap:anywhere}
+#forecast-app .category-icon{width:22px;height:22px;flex:none;color:var(--outlook-muted);vertical-align:middle}
 #forecast-app .outlook-status{font-size:13px;color:var(--outlook-muted);margin:14px 0 0}
 #forecast-app .outlook-status[data-status=provisional]{color:var(--outlook-caution)}
 #forecast-app .outlook-context-details,#forecast-app .outlook-full-results,#forecast-app .outlook-technical{margin-top:14px;border:1px solid var(--outlook-border);border-radius:8px;background:var(--outlook-panel);padding:0 16px}
@@ -118,3 +121,27 @@ body{margin:0;padding:24px;background:light-dark(#f4f5f7,#151d28);color-scheme:l
 #forecast-app .outlook-version{display:grid;gap:6px;margin:8px 0 14px;max-width:100%}#forecast-app .outlook-version select{min-width:0;width:100%;font-size:13px}
 #forecast-app .outlook-diagnostics td:nth-child(n+3),#forecast-app .outlook-diagnostics th:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:700px){body{padding:0}#forecast-app{border-radius:0}#forecast-app .outlook-diagnostics td:nth-child(n+3){grid-column:auto;text-align:left;font-size:20px;font-weight:600;border:0;padding:0;color:var(--outlook-ink)}}
+
+#forecast-app .outlook-model-info{font-size:13px;line-height:1.6}
+#forecast-app .outlook-model-name{font-size:20px;line-height:1.3;color:var(--outlook-ink);margin:4px 0 6px}
+#forecast-app .outlook-model-kind{margin:0 0 12px;color:var(--outlook-brand)}
+#forecast-app .outlook-model-info h4{font-size:14px;color:var(--outlook-ink);margin:20px 0 8px}
+#forecast-app .outlook-model-scope{border-left:3px solid var(--outlook-border);padding-left:12px}
+#forecast-app .outlook-decision-log{padding-left:22px;margin:8px 0 18px}
+#forecast-app .outlook-decision-log li{padding-left:4px;margin:7px 0}
+#forecast-app .outlook-model-comparison{margin:12px 0;border:1px solid var(--outlook-border)}
+#forecast-app .outlook-model-comparison th,#forecast-app .outlook-model-comparison td{padding:12px;text-align:left;font-size:13px}
+#forecast-app .outlook-model-comparison td:nth-child(2),#forecast-app .outlook-model-comparison th:nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
+#forecast-app .outlook-model-comparison td:nth-child(3){font-weight:400;color:var(--outlook-muted)}
+#forecast-app .outlook-model-facts{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,3fr);gap:9px 18px;border-top:1px solid var(--outlook-border);padding-top:14px}
+#forecast-app .outlook-model-facts dt{font-weight:600;color:var(--outlook-ink)}
+#forecast-app .outlook-model-facts dd{margin:0;min-width:0;overflow-wrap:anywhere}
+@media(max-width:700px){
+ #forecast-app .outlook-model-name{font-size:18px}
+ #forecast-app .outlook-model-comparison{border:0}
+ #forecast-app .outlook-model-comparison td{padding:0}
+ #forecast-app .outlook-model-comparison td:nth-child(2){text-align:left;font-size:20px}
+ #forecast-app .outlook-model-comparison td:nth-child(3){text-align:left;font-size:13px}
+ #forecast-app .outlook-model-facts{grid-template-columns:minmax(0,1fr);gap:3px}
+ #forecast-app .outlook-model-facts dd{margin-bottom:10px}
+}

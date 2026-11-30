@@ -1,13 +1,14 @@
 import { aggregateRows, difference, findComparisons, historicalDates, scopeRows, selectPublication } from './outlook.mjs';
-import { boroughNames, categories as mapCategories, completeRows, measure } from './map-model.mjs';
+import { boroughNames, categories as mapCategories, completeRows, measure, otherLast } from './map-model.mjs';
 import { mountForecastMap } from './forecast-map.mjs';
 import { mountCalendar } from './calendar.mjs';
 import { parseRoute, routePath } from './routes.mjs';
+import { modelDetails } from './model-details.mjs';
+import { categoryLabel } from './category-icons.mjs';
 
 const root = document.getElementById('forecast-app');
 const $ = selector => root.querySelector(selector);
-const categoryNames = { OTHER: 'Other requests', 'Illegal Parking': 'Illegal parking', 'Blocked Driveway': 'Blocked driveway',
-  'Noise - Residential': 'Residential noise', 'Noise - Street/Sidewalk': 'Street / sidewalk noise', 'Noise - Commercial': 'Commercial noise' };
+const categoryNames = Object.fromEntries(mapCategories.map(item => [item.key, item.name]));
 const state = { mode: 'tomorrow', borough: '', category: '', date: null, version: null };
 const initialRoute = parseRoute(location.pathname, location.search);
 let routeError = initialRoute.error || null;
@@ -147,7 +148,9 @@ function renderTable(table, headings, rows, numeric = [1, 2]) {
       if (numeric.includes(index)) {
         const label = make('span', headings[index], 'outlook-cell-label');label.setAttribute('aria-hidden', 'true');cell.append(label);
       }
-      cell.append(make('span', value, 'outlook-cell-value'));row.append(cell);
+      const content = make('span', null, 'outlook-cell-value');
+      if (value instanceof Node) content.append(value);else content.textContent = value;
+      cell.append(content);row.append(cell);
     });
     return row;
   }));
@@ -206,7 +209,7 @@ function render(run, comparisons = [], comparisonState = 'ready') {
 
   const categories = [...new Set(groups.map(g => g.complaint_type_group))].map(key => ({
     key, ...aggregateRows(groups.filter(g => g.complaint_type_group === key)), forecast: measure(run, state.borough, key),
-  })).sort((a, b) => b.forecast - a.forecast);
+  })).sort((a, b) => otherLast(a.key, b.key) || b.forecast - a.forecast);
   $('.outlook-scope').textContent = `${boroughNames[state.borough]} · ${categories.length} ${categories.length === 1 ? 'category' : 'categories'}`;
   $('.outlook-category-reset').hidden = !state.category;
   $('.outlook-category-reset').textContent = state.category ? `${categoryNames[state.category]} × · Show all` : '';
@@ -214,7 +217,7 @@ function render(run, comparisons = [], comparisonState = 'ready') {
     : ['Category', 'Forecast', 'Observed', 'Data status'];
   renderTable($('.outlook-category-panel table'), headings, categories.map(category => {
     const previous = referenceRows ? aggregateRows(referenceRows.filter(g => g.complaint_type_group === category.key)) : null;
-    return [categoryNames[category.key] || category.key, number(category.forecast), number(future ? previous?.observed : category.observed),
+    return [categoryLabel(category.key), number(category.forecast), number(future ? previous?.observed : category.observed),
       future ? comparisonState === 'loading' ? 'Loading history…' : deltaLabel(difference(category.forecast, previous?.observed))
         : category.status === 'admitted' ? 'Checked observations' : category.status === 'provisional' ? 'Provisional' : 'Awaiting data'];
   }));
@@ -236,10 +239,13 @@ function render(run, comparisons = [], comparisonState = 'ready') {
   const full = $('.outlook-full-results');
   if (full.dataset.date !== target) { full.open = false;full.dataset.date = target; }
   $('.outlook-full-title').textContent = `Full results · ${dateLabel(target)} · all boroughs`;
-  const ordered = completeRows(run).sort((a, b) => a.borough.localeCompare(b.borough) || a.complaint_type_group.localeCompare(b.complaint_type_group));
+  const compareText = (a, b) => String(a ?? '').localeCompare(String(b ?? ''));
+  const byBoroughCategory = (a, b) => compareText(a.borough, b.borough)
+    || otherLast(a.complaint_type_group, b.complaint_type_group) || compareText(a.complaint_type_group, b.complaint_type_group);
+  const ordered = completeRows(run).sort(byBoroughCategory);
   $('.outlook-full-note').textContent = `Forecast and observed counts for ${dateLabel(target)} · ${ordered.length} borough/category rows.${ordered.some(row => row.y_pred == null) ? ' Some forecast counts are missing or invalid and are shown as unavailable.' : ''}`;
   renderTable($('.outlook-full-table'), ['Borough', 'Category', 'Forecast requests', 'Observed requests', 'Data status'], ordered.map(group => [
-    group.borough, group.complaint_type_group, number(group.y_pred), number(group.observed_count),
+    group.borough, categoryLabel(group.complaint_type_group, group.complaint_type_group), number(group.y_pred), number(group.observed_count),
     group.label_status === 'admitted' ? 'Admitted for evaluation' : group.label_status === 'provisional' ? 'Provisional' : 'Awaiting data',
   ]), [2, 3]);
   $('.outlook-full-table').setAttribute('aria-label', `Full forecast results for ${target}, all boroughs`);
@@ -250,18 +256,34 @@ function render(run, comparisons = [], comparisonState = 'ready') {
     const option = make('option', `${issuedLabel(version.issued_at)} · ${version.run_id}`);option.value = version.run_id;return option;
   }));
   $('.outlook-version select').value = run.run_id;
-  const selection = run.selection || {};
-  const info = [make('p', `Model: ${selection.selected_model || '—'} · ${selection.selection_reason || '—'}`),
-    make('p', `Run: ${run.run_id}`), make('p', `Data through: ${run.data_through_date || '—'} · Horizon: ${run.effective_horizon_days ?? '—'} days`),
-    make('p', `Validation baseline MAE: ${decimal(selection.baseline_mae)}`)];
+  const detail = modelDetails(run);
+  const info = [make('h3', detail.name, 'outlook-model-name'), make('p', `${detail.kind} · ${detail.id || 'Unknown identifier'}`, 'outlook-model-kind')];
+  if (detail.description) info.push(make('p', detail.description));
+  info.push(make('p', 'This record describes the published model across all boroughs and categories; view filters do not change its selection evidence.', 'outlook-model-scope'));
+  info.push(make('h4', 'Saved selection record'));
+  const decision = make('ol', null, 'outlook-decision-log');
+  for (const line of [detail.rule, detail.validation, detail.reason, detail.reuse]) decision.append(make('li', line));
+  info.push(decision);
+  if (detail.candidates.length) {
+    const comparison = make('table', null, 'outlook-model-comparison');
+    comparison.setAttribute('role', 'table');comparison.setAttribute('aria-label', 'Saved model candidate comparison');
+    renderTable(comparison, ['Algorithm', 'Selection MAE', 'Outcome'], detail.candidates.map(item => [item.name, item.score, item.outcome]), [1, 2]);
+    info.push(comparison, make('p', 'MAE is the mean absolute error per required borough/category/day row. Displayed scores are rounded; the saved decision is preserved.'));
+  } else info.push(make('p', 'Candidate comparison was not recorded for this publication.'));
+  info.push(make('p', detail.holdout, 'outlook-holdout-note'));
+  const facts = make('dl', null, 'outlook-model-facts');
+  for (const [label, value] of detail.facts) facts.append(make('dt', label), make('dd', value));
+  info.push(facts, make('h4', 'Publication'), make('p', `Run: ${run.run_id}`),
+    make('p', `Published: ${issuedLabel(run.issued_at)} · ${calendar.timezone} · ${run.purpose || 'Purpose not recorded'}`),
+    make('p', `Data through: ${run.data_through_date || '—'} · Horizon from available data: ${run.effective_horizon_days ?? '—'} days`));
   if (run.actual_status === 'admitted') info.push(make('p', `Whole-city forecast MAE: ${decimal(run.actual_metrics?.mae)} · WAPE: ${run.actual_metrics?.wape == null ? '—' : decimal(run.actual_metrics.wape * 100) + '%'}`));
   $('.outlook-model-info').replaceChildren(...info);
-  const diagnostics = run.diagnostics || [];
+  const diagnostics = [...(run.diagnostics || [])].sort(byBoroughCategory);
   $('.outlook-diagnostic-details').hidden = !diagnostics.length;
   const diagnosticTable = make('table', null, 'outlook-full-table outlook-diagnostics');
   diagnosticTable.setAttribute('role', 'table');diagnosticTable.setAttribute('aria-label', `Request history diagnostics for ${target}`);
   renderTable(diagnosticTable, ['Borough', 'Category', 'Complete days', 'Zero-count days', '28-day mean', 'Mean shift'], diagnostics.map(item => [
-    item.borough, item.complaint_type_group, number(item.counts?.n), number(item.counts?.zero_days), decimal(item.stability?.recent_mean), decimal(item.stability?.mean_shift),
+    item.borough, categoryLabel(item.complaint_type_group, item.complaint_type_group), number(item.counts?.n), number(item.counts?.zero_days), decimal(item.stability?.recent_mean), decimal(item.stability?.mean_shift),
   ]), [2, 3, 4, 5]);
   $('.outlook-diagnostic-table').replaceChildren(diagnosticTable);
   $('.outlook-announcement').textContent = `${future ? 'Tomorrow' : 'History'}, ${dateLabel(target)}, ${boroughNames[state.borough]}${state.category ? `, ${categoryNames[state.category]}` : ''}, ${number(totals.forecast)} forecast requests.`;
