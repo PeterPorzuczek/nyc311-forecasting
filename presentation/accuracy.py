@@ -46,7 +46,8 @@ def summarize_accuracy(runs, today, borough='', category='', category_keys=None,
         expected = {(b, c) for b in ([borough] if borough else areas) for c in ([category] if category else cats)}
         rows = [r for r in run.get('forecasts', []) if (not borough or r['borough'] == borough)
                 and (not category or r['complaint_type_group'] == category)]
-        valid_count = lambda n: isinstance(n, int) and not isinstance(n, bool) and n >= 0
+        def valid_count(n):
+            return isinstance(n, int) and not isinstance(n, bool) and n >= 0
         if not expected or len(rows) != len(expected) or {(r['borough'], r['complaint_type_group']) for r in rows} != expected or any(
             r.get('label_status') != 'admitted' or not valid_count(r.get('observed_count')) or not valid_count(r.get('y_pred')) for r in rows
         ):

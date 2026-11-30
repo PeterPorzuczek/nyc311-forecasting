@@ -1,5 +1,11 @@
 # NYC311 — daily service request forecasting
 
+For a small executable example, extension contracts and an evidence map, start
+with [research use and reproducibility](docs/RESEARCH.md). The
+[offline fixture](examples/service_requests/README.md) runs without MongoDB or
+API access and uses the existing model selection code. It is synthetic evidence
+of software behavior, not an additional forecasting benchmark.
+
 The pipeline compares one shared **CatBoostRegressor** across boroughs and complaint
 categories with two simple baselines: the last available matching weekday and the
 mean of the last four matching weekdays. The original profile uses Poisson loss;

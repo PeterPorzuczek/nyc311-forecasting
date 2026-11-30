@@ -107,7 +107,8 @@ def test_backfill_is_dry_by_default_idempotent_and_checks_provenance(mongo, tmp_
     from scripts.backfill_error_range import backfill
     records = [dict(date=(date(2026, 10, 1) + timedelta(days=i)).isoformat(), borough='BRONX',
                     complaint_type_group='OTHER', y_pred=100, y_true=100 + i) for i in range(28)]
-    folder = tmp_path / 'selection'; folder.mkdir()
+    folder = tmp_path / 'selection'
+    folder.mkdir()
     (folder / 'holdout_predictions.json').write_text(json.dumps(records))
     mongo.db.models.insert_one({'_id': 'model', 'status': 'completed', 'selection_run_id': 'selection',
         'holdout_dates': [r['date'] for r in records], 'trained_through': '2026-10-28',
