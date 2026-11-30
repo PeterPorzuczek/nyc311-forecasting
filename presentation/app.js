@@ -24,8 +24,8 @@ let cachedRuns = new Map();
 let lastRefresh = 0;
 let midnightTimer = null;
 const calendarExpired = () => calendar && Date.now() >= Date.parse(calendar.refresh_at);
-const number = value => value == null ? '—' : Number(value).toLocaleString('en-US', { maximumFractionDigits: 0 });
-const decimal = value => value == null ? '—' : Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const number = value => value == null ? 'N/A' : Number(value).toLocaleString('en-US', { maximumFractionDigits: 0 });
+const decimal = value => value == null ? 'N/A' : Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const dateObject = date => new Date(`${date}T12:00:00Z`);
 const dateLabel = date => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(dateObject(date));
 const forecastDateLabel = date => new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(dateObject(date));
@@ -199,7 +199,7 @@ function render(run, comparisons = [], comparisonState = 'ready') {
   $('.outlook-status').dataset.status = totals.status;
   $('.outlook-status').textContent = future ? 'Historical comparison uses checked actual counts from a matching weekday.'
     : totals.status === 'admitted' ? 'Forecast and observed counts below refer to the same day.'
-      : totals.status === 'provisional' ? 'Provisional observations — these counts may still increase.'
+      : totals.status === 'provisional' ? 'Provisional observations. These counts may still increase.'
         : 'Forecast available. Observed counts will appear when source data arrives.';
   forecastMap.update({ run, borough: state.borough, category: state.category, mode: state.mode,
     dateLabel: forecastDateLabel(target), issuedLabel: $('.outlook-issued').textContent,
@@ -275,8 +275,8 @@ function render(run, comparisons = [], comparisonState = 'ready') {
   for (const [label, value] of detail.facts) facts.append(make('dt', label), make('dd', value));
   info.push(facts, make('h4', 'Publication'), make('p', `Run: ${run.run_id}`),
     make('p', `Published: ${issuedLabel(run.issued_at)} · ${calendar.timezone} · ${run.purpose || 'Purpose not recorded'}`),
-    make('p', `Data through: ${run.data_through_date || '—'} · Horizon from available data: ${run.effective_horizon_days ?? '—'} days`));
-  if (run.actual_status === 'admitted') info.push(make('p', `Whole-city forecast MAE: ${decimal(run.actual_metrics?.mae)} · WAPE: ${run.actual_metrics?.wape == null ? '—' : decimal(run.actual_metrics.wape * 100) + '%'}`));
+    make('p', `Data through: ${run.data_through_date || 'Not recorded'} · Horizon from available data: ${run.effective_horizon_days == null ? 'Not recorded' : `${run.effective_horizon_days} days`}`));
+  if (run.actual_status === 'admitted') info.push(make('p', `Whole-city forecast MAE: ${decimal(run.actual_metrics?.mae)} · WAPE: ${run.actual_metrics?.wape == null ? 'N/A' : decimal(run.actual_metrics.wape * 100) + '%'}`));
   $('.outlook-model-info').replaceChildren(...info);
   const diagnostics = [...(run.diagnostics || [])].sort(byBoroughCategory);
   $('.outlook-diagnostic-details').hidden = !diagnostics.length;

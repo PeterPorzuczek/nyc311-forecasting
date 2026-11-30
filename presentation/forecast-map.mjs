@@ -2,7 +2,7 @@ import { features } from './boroughs.mjs';
 import { boroughNames, categories, measure } from './map-model.mjs';
 import { categoryIcon, categoryLabel } from './category-icons.mjs';
 
-const number = n => n == null ? '—' : n.toLocaleString('en-US');
+const number = n => n == null ? 'N/A' : n.toLocaleString('en-US');
 const percent = n => (100 * n).toFixed(1) + '%';
 const svgNode = (tag, attributes = {}) => {
   const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
