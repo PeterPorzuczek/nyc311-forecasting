@@ -175,7 +175,10 @@ function render(run, comparisons = [], comparisonState = 'ready') {
   $('.outlook-classic').hidden = future;
   const mapRoot = $('#forecast-map'), historyMap = $('.outlook-history-map');
   const mapContainer = future ? $('.outlook-tomorrow-map') : historyMap;
-  if (mapRoot.parentElement !== mapContainer) mapContainer.append(mapRoot);
+  if (mapRoot.parentElement !== mapContainer) {
+    mapContainer.append(mapRoot);
+    if (!future) historyMap.open = true;
+  }
   historyMap.hidden = future;
   if (future) historyMap.open = false;
   mapRoot.hidden = false;
