@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NYC 311: tomorrow’s service requests</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/map.css"><script type="module" src="/app.js"></script></head>
-<body><main><div id="forecast-app" aria-label="NYC 311 next-day forecast">
+<title>NYC Tomorrow: Next Day Requests</title><meta name="description" content="NYC Tomorrow forecasts the next day's NYC 311 service requests by borough and category."><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/map.css"><script type="module" src="/app.js"></script></head>
+<body><main><div id="forecast-app" aria-label="NYC Tomorrow: next day request forecasts">
 
-<header class="outlook-header"><div class="outlook-brand">NYC 311 · DAILY OUTLOOK</div></header>
+<header class="outlook-header"><div class="outlook-brand">NYC Tomorrow</div><p class="outlook-tagline">Next Day Requests</p></header>
 <div class="outlook-toolbar">
   <nav class="outlook-modes" aria-label="Forecast view"><button type="button" data-mode="tomorrow" aria-pressed="true">Tomorrow</button><button type="button" data-mode="history" aria-pressed="false">History</button></nav>
   <label class="outlook-location">Location<select class="outlook-borough" aria-label="Location"><option value="">All New York City</option><option value="BRONX">Bronx</option><option value="BROOKLYN">Brooklyn</option><option value="MANHATTAN">Manhattan</option><option value="QUEENS">Queens</option><option value="STATEN ISLAND">Staten Island</option><option value="UNKNOWN">Unknown borough</option></select></label>
@@ -28,4 +28,8 @@
 <details class="outlook-technical"><summary>Model &amp; publication details</summary><label class="outlook-version" hidden>Forecast version<select aria-label="Forecast version"></select></label><div class="outlook-details-copy outlook-model-info"></div><details class="outlook-diagnostic-details"><summary>Request history diagnostics</summary><p class="outlook-details-copy">Historical means may be fractional. Forecast request counts are integers.</p><div class="outlook-diagnostic-table"></div></details></details>
 
 </section>
+<footer class="outlook-footer" aria-label="About NYC Tomorrow">
+  <div class="outlook-about"><h2>About NYC Tomorrow</h2><p>NYC Tomorrow forecasts the next day’s NYC 311 service requests by borough and category. Explore tomorrow’s outlook and compare past forecasts with observed counts.</p></div>
+  <div class="outlook-author"><h2>Author &amp; contact</h2><a href="https://porzuczek.pl/" target="_blank" rel="noopener noreferrer" aria-label="Contact Piotr Porzuczek at porzuczek.pl (opens in a new tab)">Piotr Porzuczek<span>porzuczek.pl ↗</span></a></div>
+</footer>
 </div></main></body></html>
