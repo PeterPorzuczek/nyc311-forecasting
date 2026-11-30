@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aggregateRows, selectPublication, historicalDates, matchingWeekdays, findComparisons, difference } from '../presentation/outlook.mjs';
+import { aggregateRows, selectPublication, previousPublication, historicalDates, matchingWeekdays, findComparisons, difference } from '../presentation/outlook.mjs';
 
 const row = (category, forecast, observed, status = 'admitted', borough = 'QUEENS') =>
   ({ borough, complaint_type_group: category, y_pred: forecast, observed_count: observed, label_status: status });
@@ -15,6 +15,16 @@ test('tomorrow is exact; a missing publication does not reuse today or a previou
   assert.equal(selectPublication(calendar, 'tomorrow')?.run_id, 'tomorrow-new');
   assert.equal(selectPublication({ ...calendar, tomorrow: '2026-12-01' }, 'tomorrow'), null);
   assert.equal(selectPublication(calendar, 'tomorrow', null, 'last-monday'), null);
+});
+
+test('a separate previous publication selects the latest earlier date without changing the requested date', () => {
+  assert.equal(previousPublication(calendar).run_id, 'today');
+  assert.equal(previousPublication({...calendar,tomorrow:'2026-12-01'}).run_id, 'tomorrow-new');
+  assert.equal(previousPublication({...calendar,runs:[]}), null);
+  assert.equal(previousPublication({...calendar,runs:calendar.runs.slice(0,2)}), null);
+  const unordered = {...calendar,runs:[calendar.runs[3],calendar.runs[2],calendar.runs[0]]};
+  assert.equal(previousPublication(unordered).run_id, 'today');
+  assert.equal(selectPublication(calendar, 'history', '2026-10-01'), null);
 });
 
 test('history includes published Tomorrow and keeps versions accessible without substituting missing runs', () => {

@@ -1,4 +1,4 @@
-import { aggregateRows, difference, findComparisons, historicalDates, scopeRows, selectPublication } from './outlook.mjs';
+import { aggregateRows, difference, findComparisons, historicalDates, scopeRows, selectPublication, previousPublication } from './outlook.mjs';
 import { boroughNames, categories as mapCategories, completeRows, measure, otherLast } from './map-model.mjs';
 import { mountForecastMap } from './forecast-map.mjs';
 import { mountCalendar } from './calendar.mjs';
@@ -158,6 +158,7 @@ function renderTable(table, headings, rows, numeric = [1, 2]) {
 
 function render(run, comparisons = [], comparisonState = 'ready') {
   const future = state.mode === 'tomorrow';
+  const previous = future && run.target_date !== calendar.tomorrow;
   const filterRows = rows => rows.filter(row => !state.category || row.complaint_type_group === state.category);
   const target = run.target_date;
   const groups = filterRows(scopeRows({ forecasts: completeRows(run) }, state.borough));
@@ -182,9 +183,9 @@ function render(run, comparisons = [], comparisonState = 'ready') {
   historyMap.hidden = future;
   if (future) historyMap.open = false;
   mapRoot.hidden = false;
-  mapRoot.setAttribute('aria-label', future ? 'Tomorrow forecast map' : 'Historical forecast map');
+  mapRoot.setAttribute('aria-label', previous ? `Previous forecast map for ${dateLabel(target)}` : future ? 'Tomorrow forecast map' : 'Historical forecast map');
   $('.outlook-history-map-title').textContent = `Forecast map · ${dateLabel(target)}${state.category ? ` · ${categoryNames[state.category]}` : ''}`;
-  $('.outlook-period').textContent = future ? 'TOMORROW' : target === calendar.tomorrow ? 'TOMORROW’S FORECAST' : target === calendar.today ? 'TODAY’S FORECAST' : 'PAST FORECAST';
+  $('.outlook-period').textContent = previous ? 'PREVIOUS FORECAST' : future ? 'TOMORROW' : target === calendar.tomorrow ? 'TOMORROW’S FORECAST' : target === calendar.today ? 'TODAY’S FORECAST' : 'PAST FORECAST';
   $('.outlook-date-label').textContent = dateLabel(target);
   $('.outlook-total').textContent = number(totals.forecast);
   $('.outlook-total-label').textContent = `${state.category ? categoryNames[state.category].toLowerCase() : 'requests'} forecast for ${boroughNames[state.borough]}`;
@@ -204,7 +205,8 @@ function render(run, comparisons = [], comparisonState = 'ready') {
     : totals.status === 'admitted' ? 'Forecast and observed counts below refer to the same day.'
       : totals.status === 'provisional' ? 'Provisional observations. These counts may still increase.'
         : 'Forecast available. Observed counts will appear when source data arrives.';
-  forecastMap.update({ run, borough: state.borough, category: state.category, mode: state.mode,
+  forecastMap.update({ run, borough: state.borough, category: state.category, mode: previous ? 'previous' : state.mode,
+    dateContext: `${target === calendar.today ? 'Forecast for today' : 'Earlier published forecast'}, shown while the forecast for ${dateLabel(calendar.tomorrow)} awaits publication.`,
     dateLabel: forecastDateLabel(target), issuedLabel: $('.outlook-issued').textContent,
     referenceLabel: future ? referenceLabel : `Observed · ${dateLabel(target)}`,
     referenceValue: future ? reference ? measure(reference, state.borough, state.category, 'observed_count') : null : totals.observed,
@@ -216,7 +218,7 @@ function render(run, comparisons = [], comparisonState = 'ready') {
   $('.outlook-scope').textContent = `${boroughNames[state.borough]} · ${categories.length} ${categories.length === 1 ? 'category' : 'categories'}`;
   $('.outlook-category-reset').hidden = !state.category;
   $('.outlook-category-reset').textContent = state.category ? `${categoryNames[state.category]} × · Show all` : '';
-  const headings = future ? ['Category', 'Tomorrow', referenceDate ? `${shortDate(referenceDate)} · observed` : 'Previous weekday', 'Expected change']
+  const headings = future ? ['Category', previous ? shortDate(target) : 'Tomorrow', referenceDate ? `${shortDate(referenceDate)} · observed` : 'Previous weekday', 'Expected change']
     : ['Category', 'Forecast', 'Observed', 'Data status'];
   renderTable($('.outlook-category-panel table'), headings, categories.map(category => {
     const previous = referenceRows ? aggregateRows(referenceRows.filter(g => g.complaint_type_group === category.key)) : null;
@@ -254,7 +256,7 @@ function render(run, comparisons = [], comparisonState = 'ready') {
   $('.outlook-full-table').setAttribute('aria-label', `Full forecast results for ${target}, all boroughs`);
 
   const versions = calendar.runs.filter(item => item.target_date === target);
-  $('.outlook-version').hidden = versions.length < 2;
+  $('.outlook-version').hidden = previous || versions.length < 2;
   $('.outlook-version select').replaceChildren(...versions.map(version => {
     const option = make('option', `${issuedLabel(version.issued_at)} · ${version.run_id}`);option.value = version.run_id;return option;
   }));
@@ -289,7 +291,7 @@ function render(run, comparisons = [], comparisonState = 'ready') {
     item.borough, categoryLabel(item.complaint_type_group, item.complaint_type_group), number(item.counts?.n), number(item.counts?.zero_days), decimal(item.stability?.recent_mean), decimal(item.stability?.mean_shift),
   ]), [2, 3, 4, 5]);
   $('.outlook-diagnostic-table').replaceChildren(diagnosticTable);
-  $('.outlook-announcement').textContent = `${future ? 'Tomorrow' : 'History'}, ${dateLabel(target)}, ${boroughNames[state.borough]}${state.category ? `, ${categoryNames[state.category]}` : ''}, ${number(totals.forecast)} forecast requests.`;
+  $('.outlook-announcement').textContent = `${previous ? 'Previous forecast' : future ? 'Tomorrow' : 'History'}, ${dateLabel(target)}, ${boroughNames[state.borough]}${state.category ? `, ${categoryNames[state.category]}` : ''}, ${number(totals.forecast)} forecast requests.`;
 }
 
 async function loadView() {
@@ -298,11 +300,21 @@ async function loadView() {
   const request = new AbortController();activeRequest = request;
   root.setAttribute('aria-busy', 'false');
   renderControls();
+  $('.outlook-publication').hidden = true;
   if (routeError) { $('.outlook-view').hidden = true;statusMessage(routeError, true);return; }
   if (!calendar) return;
-  const metadata = selectPublication(calendar, state.mode, state.date, state.version);
+  const requested = selectPublication(calendar, state.mode, state.date, state.version);
+  const waiting = state.mode === 'tomorrow' && !state.version && !requested;
+  const metadata = requested || (waiting ? previousPublication(calendar) : null);
+  if (waiting) {
+    $('.outlook-publication').hidden = false;
+    $('.outlook-next-date').textContent = forecastDateLabel(calendar.tomorrow);
+    $('.outlook-next-date').dateTime = calendar.tomorrow;
+    $('.outlook-next-schedule').textContent = `Scheduled data collection: ${dateLabel(calendar.today)} at 10:00 a.m. New York time.`;
+  }
   $('.outlook-view').hidden = true;
   if (!metadata) {
+    if (waiting) { statusMessage('');return; }
     const target = state.mode === 'tomorrow' ? calendar.tomorrow : state.date;
     statusMessage(state.version ? `The requested forecast version is unavailable${target ? ` for ${dateLabel(target)}` : ''}.`
       : state.mode === 'tomorrow' ? `The forecast for tomorrow, ${dateLabel(calendar.tomorrow)}, has not been published yet.`
@@ -342,7 +354,7 @@ async function loadView() {
 function invalidateCalendar() {
   activeRequest?.abort();calendar = null;cachedRuns = new Map();
   clearTimeout(midnightTimer);renderControls();
-  $('.outlook-view').hidden = true;root.setAttribute('aria-busy', 'false');
+  $('.outlook-view').hidden = true;$('.outlook-publication').hidden = true;root.setAttribute('aria-busy', 'false');
 }
 
 async function refreshCalendar() {
@@ -361,7 +373,7 @@ async function refreshCalendar() {
       if (!document.hidden) refreshCalendar();
     }, Math.max(0, Date.parse(calendar.refresh_at) - Date.now()) + 50);
     defaultHistoryDate();
-    if (selectPublication(calendar, state.mode, state.date, state.version)) syncRoute(true);
+    if (selectPublication(calendar, state.mode, state.date, state.version) || (state.mode === 'tomorrow' && !state.version)) syncRoute(true);
     datePicker.resume();
     await loadView();
   } catch (error) {
@@ -390,6 +402,7 @@ window.addEventListener('popstate', () => {
   if (calendar) { defaultHistoryDate();loadView(); } else refreshCalendar();
 });
 $('.outlook-retry').onclick = refreshCalendar;
+$('.outlook-publication-refresh').onclick = refreshCalendar;
 const refreshIfNeeded = () => { if (!document.hidden && (!calendar || calendarExpired() || Date.now() - lastRefresh > 60000)) refreshCalendar(); };
 window.addEventListener('focus', refreshIfNeeded);
 document.addEventListener('visibilitychange', refreshIfNeeded);

@@ -16,6 +16,15 @@
 #forecast-app .outlook-modes button[aria-pressed=true]{background:var(--outlook-brand);color:var(--outlook-panel);font-weight:600}
 #forecast-app .outlook-location{display:grid;gap:5px;font-size:12px;color:var(--outlook-muted);min-width:210px}
 #forecast-app .outlook-location select{width:100%;font-size:15px}
+#forecast-app .outlook-publication{padding:20px 24px;margin:4px 0 20px;border:1px solid light-dark(#efc99f,#9a6b37);border-radius:12px;background:light-dark(#fff7eb,#30291f)}
+#forecast-app .outlook-publication-kicker{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--outlook-caution);font-size:12px}
+#forecast-app .outlook-publication-kicker span:first-child{text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+#forecast-app .outlook-publication-kicker span:last-child{border:1px solid light-dark(#efc99f,#9a6b37);border-radius:20px;padding:3px 10px}
+#forecast-app .outlook-publication h2{font-size:clamp(23px,3vw,30px);line-height:1.2;letter-spacing:-.025em;margin:12px 0}
+#forecast-app .outlook-next-schedule{font-size:14px}
+#forecast-app .outlook-publication-detail{font-size:13px;color:var(--outlook-muted);margin-top:7px}
+#forecast-app .outlook-publication-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;font-size:12px;color:var(--outlook-muted)}
+#forecast-app .outlook-publication-refresh{font-size:12px}
 #forecast-app .outlook-date-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;max-width:400px;margin-bottom:16px;align-items:center}
 #forecast-app .outlook-date-nav select{min-width:0;width:100%}
 #forecast-app .outlook-date-nav button{padding:6px}
