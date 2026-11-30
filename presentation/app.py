@@ -81,7 +81,8 @@ def make_handler(store):
               "/map.css": ("map.css", "text/css; charset=utf-8"),
               "/calendar.mjs": ("calendar.mjs", "text/javascript; charset=utf-8"),
               "/routes.mjs": ("routes.mjs", "text/javascript; charset=utf-8"),
-              "/model-details.mjs": ("model-details.mjs", "text/javascript; charset=utf-8")}
+              "/model-details.mjs": ("model-details.mjs", "text/javascript; charset=utf-8"),
+              "/category-icons.mjs": ("category-icons.mjs", "text/javascript; charset=utf-8")}
 
     class Handler(BaseHTTPRequestHandler):
         def respond(self, status, body, content_type):
