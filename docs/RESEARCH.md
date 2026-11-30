@@ -93,11 +93,16 @@ viewer can already read a completed database publication before redeployment.
 
 ## Publication readiness
 
-Before a software submission, the authors must choose a legal code license,
-complete authorship and support details, and identify the exact release of both
-repositories. Public access alone does not establish a reuse license. A release
-archive and software DOI can provide stable citation. Preserve research input
-and result artifacts with their checksums and access conditions.
+The original code and documentation are available under the [MIT License](../LICENSE).
+Piotr Porzuczek maintains the project. Software questions can be sent to
+piotr.porzuczek@ug.edu.pl. Dependencies and external data retain their own terms.
+The author's production database is not publicly distributed. The original NYC
+records remain available from NYC Open Data, and the synthetic tutorial fixture
+is included in this repository.
+
+A software submission should identify the exact release of both repositories.
+A release archive and software DOI can provide stable citation. Preserve research
+input and result artifacts with their checksums and access conditions.
 
 The prospective thirty day study, independent adoption, resource cost measurements
 and another real data domain remain future work. Passing local tests does not
