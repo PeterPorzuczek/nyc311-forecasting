@@ -8,19 +8,20 @@
   <nav class="outlook-modes" aria-label="Forecast view"><button type="button" data-mode="tomorrow" aria-pressed="true">Tomorrow</button><button type="button" data-mode="history" aria-pressed="false">History</button></nav>
   <label class="outlook-location">Location<select class="outlook-borough" aria-label="Location"><option value="">All New York City</option><option value="BRONX">Bronx</option><option value="BROOKLYN">Brooklyn</option><option value="MANHATTAN">Manhattan</option><option value="QUEENS">Queens</option><option value="STATEN ISLAND">Staten Island</option><option value="UNKNOWN">Unknown borough</option></select></label>
 </div>
-<div class="outlook-date-nav" hidden><button type="button" class="outlook-prev" aria-label="Previous forecast date">←</button><select class="outlook-date" aria-label="Historical forecast date"></select><button type="button" class="outlook-next" aria-label="Next forecast date">→</button></div>
+<div class="outlook-date-nav" hidden><button type="button" class="outlook-prev" aria-label="Previous forecast date">←</button><div class="outlook-calendar-picker"></div><button type="button" class="outlook-next" aria-label="Next forecast date">→</button></div>
 <p class="outlook-announcement outlook-sr-only" role="status"></p>
 <p class="outlook-load-status" role="status">Loading forecasts…</p><button type="button" class="outlook-retry" hidden>Try again</button>
 <section class="outlook-view" hidden>
-<section id="forecast-map" aria-label="Tomorrow forecast map" hidden></section>
+<div class="outlook-tomorrow-map"><section id="forecast-map" aria-label="Tomorrow forecast map" hidden></section></div>
 <div class="outlook-classic">
 <section class="outlook-hero" aria-label="Selected forecast summary">
   <div><div class="outlook-kicker"><strong class="outlook-period">TOMORROW</strong><span class="outlook-date-label"></span></div><div class="outlook-total"></div><div class="outlook-total-label"></div><div class="outlook-issued"></div></div>
   <div class="outlook-context"><p class="outlook-context-label"></p><div class="outlook-context-value"></div><p class="outlook-context-note"></p></div>
 </section>
 <p class="outlook-status"></p>
-<div class="outlook-section-head"><h3>Requests by category</h3><span class="outlook-scope"></span></div>
+<div class="outlook-section-head"><h3>Requests by category</h3><span class="outlook-scope"></span><button type="button" class="outlook-category-reset" hidden></button></div>
 <div class="outlook-category-panel"><table role="table" aria-label="Forecast requests by category"><thead role="rowgroup"></thead><tbody role="rowgroup"></tbody></table></div>
+<details class="outlook-history-map" hidden><summary class="outlook-history-map-title">Forecast map</summary></details>
 </div>
 <details class="outlook-context-details"><summary class="outlook-weekday-title">Same weekday history</summary><div class="outlook-weekday-rows"></div><div class="outlook-details-copy outlook-weekday-note"></div></details>
 <details class="outlook-full-results"><summary class="outlook-full-title">Full results for this date</summary><p class="outlook-details-copy outlook-full-note"></p><table class="outlook-full-table" role="table" aria-label="Full forecast results by borough and category"><thead role="rowgroup"></thead><tbody role="rowgroup"></tbody></table></details>

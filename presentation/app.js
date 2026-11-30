@@ -1,6 +1,7 @@
 import { aggregateRows, difference, findComparisons, historicalDates, scopeRows, selectPublication } from './outlook.mjs';
 import { boroughNames, categories as mapCategories, completeRows, measure } from './map-model.mjs';
 import { mountForecastMap } from './forecast-map.mjs';
+import { mountCalendar } from './calendar.mjs';
 
 const root = document.getElementById('forecast-app');
 const $ = selector => root.querySelector(selector);
@@ -51,6 +52,12 @@ const forecastMap = mountForecastMap($('#forecast-map'), {
     loadView();
   },
 });
+const datePicker = mountCalendar($('.outlook-calendar-picker'), {
+  onSelect: date => { state.date = date;state.version = null;loadView(); },
+});
+$('.outlook-history-map').addEventListener('toggle', () => {
+  if ($('.outlook-history-map').open) forecastMap.resize();
+});
 
 function deltaLabel(diff) {
   if (!diff) return 'No checked comparison';
@@ -100,12 +107,8 @@ function renderControls() {
   $('.outlook-borough').value = state.borough;
   $('.outlook-date-nav').hidden = state.mode !== 'history';
   const dates = calendar ? historicalDates(calendar) : [];
-  const select = $('.outlook-date');
-  select.replaceChildren(...dates.map(date => {
-    const option = make('option', dateLabel(date));option.value = date;return option;
-  }));
-  select.value = state.date || '';
-  select.disabled = !dates.length;
+  datePicker.update({ dates, selectedDate: state.date });
+  if (state.mode !== 'history') datePicker.close();
   const index = dates.indexOf(state.date);
   $('.outlook-prev').disabled = index < 0 || index >= dates.length - 1;
   $('.outlook-next').disabled = index <= 0;
@@ -135,11 +138,11 @@ function renderTable(table, headings, rows, numeric = [1, 2]) {
 
 function render(run, comparisons = [], comparisonState = 'ready') {
   const future = state.mode === 'tomorrow';
-  const filterRows = rows => rows.filter(row => !future || !state.category || row.complaint_type_group === state.category);
+  const filterRows = rows => rows.filter(row => !state.category || row.complaint_type_group === state.category);
   const target = run.target_date;
-  const groups = filterRows(scopeRows(run, state.borough));
+  const groups = filterRows(scopeRows({ forecasts: completeRows(run) }, state.borough));
   const totals = aggregateRows(groups);
-  if (future) totals.forecast = measure(run, state.borough, state.category);
+  totals.forecast = measure(run, state.borough, state.category);
   const reference = comparisons[0];
   const referenceRows = reference ? filterRows(scopeRows(reference, state.borough)) : null;
   const referenceTotals = referenceRows ? aggregateRows(referenceRows) : null;
@@ -150,11 +153,18 @@ function render(run, comparisons = [], comparisonState = 'ready') {
   const referenceLabel = referenceDate ? `${referencePrefix} ${weekName(target)} · ${dateLabel(referenceDate)}` : `Previous checked ${weekName(target)}`;
   $('.outlook-view').hidden = false;
   $('.outlook-classic').hidden = future;
-  $('#forecast-map').hidden = !future;
+  const mapRoot = $('#forecast-map'), historyMap = $('.outlook-history-map');
+  const mapContainer = future ? $('.outlook-tomorrow-map') : historyMap;
+  if (mapRoot.parentElement !== mapContainer) mapContainer.append(mapRoot);
+  historyMap.hidden = future;
+  if (future) historyMap.open = false;
+  mapRoot.hidden = false;
+  mapRoot.setAttribute('aria-label', future ? 'Tomorrow forecast map' : 'Historical forecast map');
+  $('.outlook-history-map-title').textContent = `Forecast map · ${dateLabel(target)}${state.category ? ` · ${categoryNames[state.category]}` : ''}`;
   $('.outlook-period').textContent = future ? 'TOMORROW' : target === calendar.today ? 'TODAY’S FORECAST' : 'PAST FORECAST';
   $('.outlook-date-label').textContent = dateLabel(target);
   $('.outlook-total').textContent = number(totals.forecast);
-  $('.outlook-total-label').textContent = `requests forecast for ${boroughNames[state.borough]}`;
+  $('.outlook-total-label').textContent = `${state.category ? categoryNames[state.category].toLowerCase() : 'requests'} forecast for ${boroughNames[state.borough]}`;
   $('.outlook-issued').textContent = `Published ${issuedLabel(run.issued_at)} · ${calendar.timezone}`;
   $('.outlook-context-label').textContent = future ? referenceLabel : `Observed · ${dateLabel(target)}`;
   $('.outlook-context-value').textContent = number(future ? referenceTotals?.observed : totals.observed);
@@ -171,15 +181,18 @@ function render(run, comparisons = [], comparisonState = 'ready') {
     : totals.status === 'admitted' ? 'Forecast and observed counts below refer to the same day.'
       : totals.status === 'provisional' ? 'Provisional observations — these counts may still increase.'
         : 'Forecast available. Observed counts will appear when source data arrives.';
-  if (future) forecastMap.update({ run, borough: state.borough, category: state.category,
-    dateLabel: forecastDateLabel(target), issuedLabel: $('.outlook-issued').textContent, referenceLabel,
-    referenceValue: reference ? measure(reference, state.borough, state.category, 'observed_count') : null,
+  forecastMap.update({ run, borough: state.borough, category: state.category, mode: state.mode,
+    dateLabel: forecastDateLabel(target), issuedLabel: $('.outlook-issued').textContent,
+    referenceLabel: future ? referenceLabel : `Observed · ${dateLabel(target)}`,
+    referenceValue: future ? reference ? measure(reference, state.borough, state.category, 'observed_count') : null : totals.observed,
     comparisonNote: $('.outlook-context-note').textContent });
 
   const categories = [...new Set(groups.map(g => g.complaint_type_group))].map(key => ({
-    key, ...aggregateRows(groups.filter(g => g.complaint_type_group === key)),
+    key, ...aggregateRows(groups.filter(g => g.complaint_type_group === key)), forecast: measure(run, state.borough, key),
   })).sort((a, b) => b.forecast - a.forecast);
-  $('.outlook-scope').textContent = `${boroughNames[state.borough]} · ${categories.length} categories`;
+  $('.outlook-scope').textContent = `${boroughNames[state.borough]} · ${categories.length} ${categories.length === 1 ? 'category' : 'categories'}`;
+  $('.outlook-category-reset').hidden = !state.category;
+  $('.outlook-category-reset').textContent = state.category ? `${categoryNames[state.category]} × · Show all` : '';
   const headings = future ? ['Category', 'Tomorrow', referenceDate ? `${shortDate(referenceDate)} · observed` : 'Previous weekday', 'Expected change']
     : ['Category', 'Forecast', 'Observed', 'Data status'];
   renderTable($('.outlook-category-panel table'), headings, categories.map(category => {
@@ -234,7 +247,7 @@ function render(run, comparisons = [], comparisonState = 'ready') {
     item.borough, item.complaint_type_group, number(item.counts?.n), number(item.counts?.zero_days), decimal(item.stability?.recent_mean), decimal(item.stability?.mean_shift),
   ]), [2, 3, 4, 5]);
   $('.outlook-diagnostic-table').replaceChildren(diagnosticTable);
-  $('.outlook-announcement').textContent = `${future ? 'Tomorrow' : 'History'}, ${dateLabel(target)}, ${boroughNames[state.borough]}${future && state.category ? `, ${categoryNames[state.category]}` : ''}, ${number(totals.forecast)} forecast requests.`;
+  $('.outlook-announcement').textContent = `${future ? 'Tomorrow' : 'History'}, ${dateLabel(target)}, ${boroughNames[state.borough]}${state.category ? `, ${categoryNames[state.category]}` : ''}, ${number(totals.forecast)} forecast requests.`;
 }
 
 async function loadView() {
@@ -315,7 +328,7 @@ root.querySelectorAll('[data-mode]').forEach(button => button.onclick = () => {
   state.mode = button.dataset.mode;state.version = null;loadView();
 });
 $('.outlook-borough').onchange = event => chooseBorough(event.target.value);
-$('.outlook-date').onchange = event => { state.date = event.target.value;state.version = null;loadView(); };
+$('.outlook-category-reset').onclick = () => { state.category = '';loadView(); };
 for (const [selector, step] of [['.outlook-prev', 1], ['.outlook-next', -1]]) $(selector).onclick = () => {
   const dates = historicalDates(calendar), date = dates[dates.indexOf(state.date) + step];
   if (date) { state.date = date;state.version = null;loadView(); }
