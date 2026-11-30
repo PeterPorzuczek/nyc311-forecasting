@@ -6,7 +6,7 @@ const algorithms = {
  catboost_poisson: ['CatBoost · Poisson loss', 'Gradient-boosted decision trees', 'A shared count model trained with Poisson loss; targets the conditional mean.'],
 };
 const finite = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
-const numeric = value => finite(value) ? new Intl.NumberFormat('en-US', {maximumFractionDigits:2}).format(value) : '—';
+const numeric = value => finite(value) ? new Intl.NumberFormat('en-US', {maximumFractionDigits:2}).format(value) : 'N/A';
 const percent = value => finite(value) ? `${numeric(value * 100)}%` : null;
 const modelName = id => algorithms[id]?.[0] || id || 'Model not recorded';
 const recordedAt=value=>{
@@ -43,7 +43,7 @@ export function modelDetails(run) {
   const rank=id=>order.includes(id) ? order.indexOf(id) : order.length;
   return rank(a.candidate)-rank(b.candidate) || String(a.candidate).localeCompare(String(b.candidate));
  }).map(candidate=>({
-  id:candidate.candidate, name:modelName(candidate.candidate), score:candidate.status==='ok' ? numeric(candidate.mae) : '—',
+  id:candidate.candidate, name:modelName(candidate.candidate), score:candidate.status==='ok' ? numeric(candidate.mae) : 'N/A',
   outcome:candidate.status==='failed' ? 'Validation failed' : candidate.status==='not_evaluated'
    ? candidate.candidate===id ? 'Selected · validation skipped' : 'Not evaluated'
    : candidate.status==='ok' ? !id ? 'Evaluated · selection unknown' : candidate.candidate===id ? 'Selected' : 'Not selected' : 'Status not recorded',

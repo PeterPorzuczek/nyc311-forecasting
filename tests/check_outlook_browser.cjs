@@ -8,7 +8,7 @@ const metadata = runs.filter(r => r.purpose === 'production').map(({ run_id, tar
 const runAt = date => runs.find(r => r.run_id === metadata.find(m => m.target_date === date)?.run_id);
 const future = runAt('2026-11-30');
 const reference = runAt('2026-11-23');
-const fmt = value => value == null ? '—' : value.toLocaleString('en-US');
+const fmt = value => value == null ? 'N/A' : value.toLocaleString('en-US');
 
 (async () => {
  const browser = await chromium.launch({ headless: true });
@@ -240,7 +240,7 @@ const fmt = value => value == null ? '—' : value.toLocaleString('en-US');
   assert.equal(new URL(linkPage.url()).pathname,'/forecast/2026-11-30');
   assert.equal(await linkPage.locator('.outlook-period').innerText(),'TOMORROW’S FORECAST');
   assert.equal(await linkPage.locator('.outlook-history-map').evaluate(n=>n.open),false);
-  assert.equal(await linkPage.locator('.outlook-context-value').innerText(),'—');
+  assert.equal(await linkPage.locator('.outlook-context-value').innerText(),'N/A');
   await linkPage.locator('.outlook-date').click();
   await linkPage.screenshot({path:'artifacts/routes-calendar-tomorrow.png'});
   await linkPage.keyboard.press('Escape');
@@ -574,9 +574,9 @@ const fmt = value => value == null ? '—' : value.toLocaleString('en-US');
   assert.equal(await corrupt.page.locator('.outlook-full-results tbody tr').count(), 36);
   for (const [borough, category] of [['BRONX', 'Blocked Driveway'], ['BRONX', 'Illegal Parking'], ['QUEENS', 'OTHER']]) {
    const row = corrupt.page.locator('.outlook-full-results tbody tr').filter({ hasText: borough }).filter({ hasText: category });
-   assert.equal(await row.locator('td').nth(2).locator('.outlook-cell-value').textContent(), '—');
+   assert.equal(await row.locator('td').nth(2).locator('.outlook-cell-value').textContent(), 'N/A');
   }
-  assert.equal(await corrupt.page.locator('#forecast-map .at-total').innerText(), '—');
+  assert.equal(await corrupt.page.locator('#forecast-map .at-total').innerText(), 'N/A');
   checks.push({ malformedRowsNeverRoundedOrDropped: true, zoomKeyboardLinksVisible: true });await corrupt.page.close();
   const unknownOnly = structuredClone(future);unknownOnly.forecasts.forEach(r => r.y_pred = r.borough === 'UNKNOWN' && r.complaint_type_group === 'OTHER' ? 9 : 0);
   const unknown = await open({ overrides: { [future.run_id]: [unknownOnly] } });await ready(unknown.page);
