@@ -23,9 +23,9 @@ export function mountForecastMap(root, { onBorough, onCategory }) {
             <div class="at-labels"></div><div class="at-zoom-label"></div><div class="at-north" aria-hidden="true">↑<br>N</div>
             <div class="at-minimap" hidden><svg viewBox="60 0 680 640" role="img" aria-label="Selected borough within NYC"></svg><button type="button">← City overview</button></div>
           </div>
-          <div class="at-map-legend"><span>Circle area = forecast requests</span><span>Borough totals, not street locations</span></div>
+          <div class="at-map-legend"><span>Circle area = forecast requests</span><span>Borough totals, not street locations</span><span class="at-observed-legend" hidden>Borough labels and category rows show observed counts only after acceptance for model evaluation.</span></div>
         </div>
-        <div class="at-summary"><h3 class="at-place"></h3><p class="at-measure-name"></p><div class="at-total"></div><p class="at-total-unit">forecast requests</p><p class="at-share"></p></div>
+        <div class="at-summary"><h3 class="at-place"></h3><p class="at-measure-name"></p><div class="at-total"></div><p class="at-total-unit">forecast requests</p><p class="at-observed-total" hidden><span>Observed · checked</span><b></b></p><p class="at-share"></p></div>
         <div class="at-mix"><div class="at-mix-header"><h3>What makes up the forecast</h3><button type="button" class="at-all" hidden>All categories</button></div><div class="at-categories"></div><p class="at-category-note"></p></div>
       </div>
       <div class="at-comparison"><span class="at-reference-label"></span><strong class="at-reference-value"></strong><span class="at-reference-note"></span></div>
@@ -45,7 +45,7 @@ export function mountForecastMap(root, { onBorough, onCategory }) {
     const circle = svgNode('circle', { class: 'at-bubble' });$('.at-circles').append(circle);
     const leader = svgNode('line', { class: 'at-connector' });$('.at-leaders').append(leader);
     const label = document.createElement('button');label.type = 'button';label.className = 'at-map-label';
-    label.innerHTML = '<span></span><strong></strong>';label.onclick = () => onBorough(feature.key);$('.at-labels').append(label);
+    label.innerHTML = '<span class="at-map-name"></span><div class="at-map-prediction"><small hidden>Forecast</small><strong></strong></div><span class="at-map-observed" hidden><small>Observed</small><b></b></span>';label.onclick = () => onBorough(feature.key);$('.at-labels').append(label);
     const mini = svgNode('path', { d: feature.path, class: 'at-mini-path' });$('.at-minimap svg').append(mini);
     nodes.set(feature.key, { link, outline, circle, leader, label, mini });
   }
@@ -54,7 +54,7 @@ export function mountForecastMap(root, { onBorough, onCategory }) {
     $('.at-type-select').append(option);
     const button = document.createElement('button');button.type = 'button';button.className = 'at-category';button.dataset.category = category.key;
     button.style.setProperty('--cat-color', `var(--at-${category.color})`);
-    button.innerHTML = '<span class="at-cat-line"><span class="at-cat-name"></span><span class="at-cat-value"></span></span><span class="at-track" aria-hidden="true"><span class="at-fill"></span></span>';
+    button.innerHTML = '<span class="at-cat-line"><span class="at-cat-name"></span><span class="at-cat-counts"><span class="at-cat-value"></span><small class="at-cat-observed" hidden></small></span></span><span class="at-track" aria-hidden="true"><span class="at-fill"></span></span>';
     button.querySelector('.at-cat-name').append(categoryLabel(category.key));
     button.onclick = () => onCategory(current?.category === category.key ? '' : category.key);
     $('.at-categories').append(button);categoryNodes.set(category.key, button);
@@ -78,8 +78,12 @@ export function mountForecastMap(root, { onBorough, onCategory }) {
       circle.setAttribute('r', maximum && values[index] != null ? maxRadius * Math.sqrt(values[index] / maximum) : 0);
       circle.style.display = visible ? '' : 'none';
       const offset = position.zoom ? [0, 0] : offsets[feature.key];
-      const labelX = Math.max(feature.key === 'STATEN ISLAND' ? 57 : 49, Math.min(width - 49, x + offset[0] * width));
-      const labelY = Math.max(48, Math.min(height - 34, y + offset[1] * height));
+      label.hidden = !visible;
+      const positions = { BRONX: [.8, .24], MANHATTAN: [.2, .28], QUEENS: [.8, .47], BROOKLYN: [.57, .69], 'STATEN ISLAND': [.2, .94] };
+      const anchor = root.classList.contains('has-observed') && !position.zoom ? positions[feature.key] : null;
+      const halfWidth = label.offsetWidth / 2 + 5, halfHeight = label.offsetHeight / 2 + 5;
+      const labelX = Math.max(halfWidth, Math.min(width - halfWidth, anchor ? anchor[0] * width : x + offset[0] * width));
+      const labelY = Math.max(48, halfHeight, Math.min(height - halfHeight, anchor ? anchor[1] * height : y + offset[1] * height));
       label.style.left = `${labelX}px`;label.style.top = `${labelY}px`;label.hidden = !visible;
       for (const [key, value] of Object.entries({ x1: x, y1: y, x2: labelX, y2: labelY })) leader.setAttribute(key, value);
       leader.style.display = visible && !position.zoom ? '' : 'none';
@@ -125,8 +129,16 @@ export function mountForecastMap(root, { onBorough, onCategory }) {
     const animate = current && (current.borough !== options.borough || current.category !== options.category);
     current = options;
     const { run, borough, category, dateLabel, issuedLabel, referenceLabel, referenceValue, comparisonNote, mode = 'tomorrow' } = options;
+    const observed = (place, type = category) => mode === 'history' ? measure(run, place, type, 'observed_count') : null;
+    const zoomed = !category && features.some(feature => feature.key === borough);
+    const visibleFeatures = zoomed ? features.filter(feature => feature.key === borough) : features;
+    const hasObserved = visibleFeatures.some(feature => observed(feature.key) != null);
+    const hasCategoryObserved = categories.some(item => observed(borough, item.key) != null);
+    root.classList.toggle('has-observed', hasObserved);
+    $('.at-observed-legend').hidden = !(hasObserved || hasCategoryObserved || observed('UNKNOWN') != null);
     $('.at-date').hidden = mode === 'history';
-    $('.at-mapbar h3').textContent = mode === 'history' ? 'Forecast by borough' : 'Where to expect requests';
+    $('.at-mapbar h3').textContent = mode === 'history' ? hasObserved ? 'Forecast & observed by borough' : 'Forecast by borough' : 'Where to expect requests';
+    $('.at-mix-header h3').textContent = hasCategoryObserved ? 'Forecast & observed by category' : 'What makes up the forecast';
     const selectedCategory = categories.find(item => item.key === category), name = selectedCategory?.name || 'All requests';
     const total = measure(run, borough, category), city = measure(run, '', category), scope = measure(run, borough);
     root.style.setProperty('--at-measure', selectedCategory ? `var(--at-${selectedCategory.color})` : 'var(--at-blue)');
@@ -135,6 +147,8 @@ export function mountForecastMap(root, { onBorough, onCategory }) {
     $('.at-type-select').value = category;$('.at-city-count').textContent = number(city);
     $('.at-type-icon').replaceChildren(categoryIcon(category));
     $('.at-place').textContent = boroughNames[borough];$('.at-measure-name').textContent = name;$('.at-total').textContent = number(total);
+    $('.at-observed-total').hidden = observed(borough) == null;
+    $('.at-observed-total b').textContent = number(observed(borough));
     $('.at-active-filter').textContent = selectedCategory ? `${name} · compare across NYC` : 'All categories';
     $('.at-all').hidden = !category;$('.at-back').hidden = !borough;
     if (city == null || total == null) $('.at-share').textContent = 'Complete forecast counts are unavailable for this selection.';
@@ -150,25 +164,31 @@ export function mountForecastMap(root, { onBorough, onCategory }) {
     for (const item of categories) {
       const button = categoryNodes.get(item.key), value = measure(run, borough, item.key), active = category === item.key;
       button.querySelector('.at-cat-value').textContent = number(value);
+      const checked = observed(borough, item.key), observedNode = button.querySelector('.at-cat-observed');
+      observedNode.hidden = checked == null;observedNode.textContent = checked == null ? '' : `Observed ${number(checked)}`;
       button.querySelector('.at-fill').style.width = `${scope && value != null ? value / scope * 100 : 0}%`;
       button.classList.toggle('is-active', active);button.setAttribute('aria-pressed', String(active));
-      button.setAttribute('aria-label', `${item.name}: ${number(value)} forecast requests. Select category.`);
+      button.setAttribute('aria-label', `${item.name}: ${number(value)} forecast requests.${checked == null ? '' : ` ${number(checked)} checked observed requests.`} Select category.`);
     }
     for (const feature of features) {
       const { outline, label, mini } = nodes.get(feature.key), active = feature.key === borough, value = measure(run, feature.key, category);
       outline.classList.toggle('is-active', active);mini.classList.toggle('is-active', active);label.classList.toggle('is-active', active);
       label.querySelector('span').textContent = feature.name;label.querySelector('strong').textContent = number(value);
-      label.setAttribute('aria-label', `Select ${feature.name}, ${value == null ? 'unavailable' : number(value)} forecast ${name.toLowerCase()}`);
+      const checked = observed(feature.key), observedNode = label.querySelector('.at-map-observed');
+      observedNode.hidden = checked == null;observedNode.querySelector('b').textContent = number(checked);
+      label.querySelector('.at-map-prediction small').hidden = checked == null;
+      label.setAttribute('aria-label', `Select ${feature.name}, ${value == null ? 'unavailable' : number(value)} forecast ${name.toLowerCase()}${checked == null ? '' : `, ${number(checked)} checked observed requests`}`);
     }
     $('.at-category-note').textContent = selectedCategory && total != null && scope
       ? `${name}: ${percent(total / scope)} of ${boroughNames[borough]}'s forecast.` : 'Select a category to compare boroughs on the map.';
     const unknown = measure(run, 'UNKNOWN', category);
     $('.at-unknown').textContent = unknown == null ? 'Unknown-borough counts unavailable · outside the map'
       : `${number(unknown)} forecast requests without a borough · outside the map`;
+    if (observed('UNKNOWN') != null) $('.at-unknown').textContent += ` · Observed ${number(observed('UNKNOWN'))} (checked)`;
     $('.at-reference-label').textContent = referenceLabel;
     $('.at-reference-value').textContent = number(referenceValue);
     $('.at-reference-note').textContent = comparisonNote;
-    map.setAttribute('aria-label', `${name} forecast for ${dateLabel}, five NYC boroughs. ${boroughNames[borough]} selected.`);
+    map.setAttribute('aria-label', `${name} forecast${hasObserved ? ' and checked observed counts' : ''} for ${dateLabel}, five NYC boroughs. ${boroughNames[borough]} selected.`);
     renderMap(animate);
   } };
 }

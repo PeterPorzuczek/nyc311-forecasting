@@ -29,6 +29,12 @@
 #forecast-map .at-map-label{position:absolute;transform:translate(-50%,-50%);padding:4px 7px;border:0;border-radius:5px;background:var(--at-paper);pointer-events:auto;min-height:44px;white-space:nowrap;box-shadow:0 2px 10px color-mix(in srgb,var(--at-ink) 7%,transparent)}
 #forecast-map .at-map-label span{display:block;font-size:11px;color:var(--at-muted)}
 #forecast-map .at-map-label strong{display:block;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+#forecast-map .at-map-prediction,#forecast-map .at-map-label .at-map-observed{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+#forecast-map .at-map-prediction{justify-content:center}
+#forecast-map .at-map-prediction:has(small:not([hidden])){justify-content:space-between}
+#forecast-map .at-map-label small{font-size:10px;color:var(--at-muted);font-weight:400}
+#forecast-map .at-map-label .at-map-observed{margin-top:2px;border-top:1px solid var(--at-rule);padding-top:2px;color:var(--at-ink);font-variant-numeric:tabular-nums}
+#forecast-map .at-map-observed b{font-size:13px;font-weight:600}
 #forecast-map .at-map-label.is-active{box-shadow:0 0 0 1.5px var(--at-blue)}
 #forecast-map .at-north{position:absolute;top:15px;right:16px;font-size:13px;color:var(--at-muted);text-align:center;pointer-events:none}
 #forecast-map .at-zoom-label{position:absolute;top:15px;left:16px;max-width:calc(100% - 65px);font-size:11px;color:var(--at-muted);letter-spacing:.04em;text-transform:uppercase;pointer-events:none}
@@ -43,6 +49,8 @@
 #forecast-map .at-measure-name{font-size:13px;color:var(--at-muted);margin:2px 0 9px}
 #forecast-map .at-total{font-size:48px;letter-spacing:-.045em;line-height:1.1;font-variant-numeric:tabular-nums;font-weight:600}
 #forecast-map .at-total-unit{font-size:12px;color:var(--at-muted);margin-top:5px}
+#forecast-map .at-observed-total{display:flex;align-items:baseline;justify-content:space-between;gap:10px;border-top:1px solid var(--at-rule);padding-top:10px;margin-top:12px;font-size:12px;color:var(--at-muted);grid-column:1/-1}
+#forecast-map .at-observed-total b{font-size:22px;color:var(--at-ink);font-variant-numeric:tabular-nums}
 #forecast-map .at-share{font-size:12px;margin-top:12px;color:var(--at-blue);min-height:35px;overflow-wrap:anywhere}
 #forecast-map .at-mix{grid-area:mix;padding:0 22px 20px;min-width:0}
 #forecast-map .at-mix-header{display:flex;justify-content:space-between;align-items:center;gap:6px;border-top:1px solid var(--at-rule);padding-top:12px;margin-bottom:6px}
@@ -52,6 +60,8 @@
 #forecast-map .at-category.is-active{background:var(--at-soft);box-shadow:0 0 0 5px var(--at-soft)}
 #forecast-map .at-cat-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:baseline;font-size:12px}
 #forecast-map .at-cat-value{font-weight:600;font-size:14px;font-variant-numeric:tabular-nums}
+#forecast-map .at-cat-counts{text-align:right;font-variant-numeric:tabular-nums}
+#forecast-map .at-cat-observed{display:block;font-size:10px;color:var(--at-muted);margin-top:2px}
 #forecast-map .at-cat-name{overflow-wrap:anywhere}
 #forecast-map .at-cat-name .category-icon{color:var(--cat-color)}
 #forecast-map .at-track{display:block;background:var(--outlook-bg);height:5px;margin-top:5px;border-radius:3px;overflow:hidden}
@@ -68,6 +78,7 @@
  #forecast-map .at-layout{grid-template-columns:1fr;grid-template-areas:"summary" "map" "mix"}
  #forecast-map .at-map-column{border-right:0}
  #forecast-map .at-map-stage{height:330px}
+ #forecast-map.has-observed .at-map-stage{height:400px}
  #forecast-map .at-summary{padding:18px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:start}
  #forecast-map .at-place{font-size:23px}
  #forecast-map .at-measure-name{margin:3px 0 0;grid-column:1;grid-row:2}
