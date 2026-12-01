@@ -1,5 +1,7 @@
 # Daily event forecasting and NYC311 reference application
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24713711.svg)](https://doi.org/10.5281/zenodo.24713711)
+
 [Versioned releases](https://github.com/PeterPorzuczek/nyc311-forecasting/releases)
 provide source archives and verification evidence. The MIT licensed application
 includes the neutral event_forecast preparation API and an offline experiment
