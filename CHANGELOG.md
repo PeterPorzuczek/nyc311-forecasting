@@ -1,5 +1,12 @@
 # Changes
 
+## 1.1.1
+
+* Report the number of temporal blocks and distinct bootstrap differences.
+* Document the exploratory level versus weekday comparison and its two block limit.
+* Clarify that GitHub label categories describe extraction time, without maturity guarantees.
+* Prepare citation metadata for the Zenodo archive of the numbered release.
+
 ## 1.1.0
 
 * Add an explicitly enabled rolling 28 day level baseline without changing NYC production defaults.

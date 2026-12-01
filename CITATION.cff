@@ -7,7 +7,8 @@ authors:
     given-names: Piotr
     affiliation: University of Gdansk
     email: piotr.porzuczek@ug.edu.pl
-version: 1.1.0
+version: 1.1.1
+date-released: 2026-12-01
 license: MIT
 repository-code: "https://github.com/PeterPorzuczek/nyc311-forecasting"
-url: "https://github.com/PeterPorzuczek/nyc311-forecasting/releases/tag/v1.1.0"
+url: "https://github.com/PeterPorzuczek/nyc311-forecasting/releases/tag/v1.1.1"

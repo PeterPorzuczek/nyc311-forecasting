@@ -31,6 +31,7 @@ baseline option. Do not edit the archived export or its manifest.
 
 ```text
 python -m event_forecast compare --predictions run/holdout_comparison.csv --candidate catboost_mae --reference weekday_mean4 --output comparison.json
+python -m event_forecast compare --predictions run/holdout_comparison.csv --candidate rolling_mean28 --reference weekday_mean4 --output level_comparison.json
 ```
 
 The comparison matches every group and date and checks that observed counts agree.
@@ -39,7 +40,15 @@ It resamples circular blocks of seven consecutive dates, with all groups retaine
 together. The fixed default is 10000 replicates and seed 42. The percentile interval
 is conditional on these forecasts and this comparison. It does not correct a
 candidate set chosen after inspecting outcomes. Fourteen or 28 days provide few
-independent blocks. Nonstationarity and unobserved revisions remain limitations.
+nonoverlapping blocks. A 14 day holdout contains only two seven day blocks.
+The report records blocks per resample and the number of distinct bootstrap
+differences, rounded to 12 decimal places to remove floating point artifacts.
+Nonstationarity and unobserved revisions remain limitations.
+
+For the retained two repository GitHub holdout, the level model minus the weekday
+mean has an MAE difference of -1.25, with a 95 percent interval from -2.2143 to
+-0.2857. The 10000 replicates have only 53 distinct values. Exclusion of zero does
+not remove the post hoc design limitation or provide independent confirmation.
 
 The procedure follows the fixed block resampling convention described in the
 [arch documentation](https://bashtage.github.io/arch/bootstrap/generated/arch.bootstrap.CircularBlockBootstrap.html).
@@ -59,6 +68,13 @@ It is not a reconstruction of triage information available to historical forecas
 An operational study of label categories would need retained label revisions or
 snapshots gathered prospectively. More series do not by themselves establish
 forecast utility or external adoption.
+
+Recent issues can initially fall into other before maintainers assign labels.
+The two day availability delay does not establish label maturity. The scheduled
+ops job therefore uses totals per repository with a fixed issue category from
+v1.1.1. The archived categorized example remains an extraction time analysis.
+Each GitHub export rereads the full requested window. It does not track revisions
+or apply the NYC source stability admission rules.
 
 ```text
 python -m event_forecast export-github --repository python/cpython --repository pandas-dev/pandas --start 2026-05-01 --end 2026-10-31 --category-policy examples/github_categories_policy.json --experiment-config examples/github_level_experiment.json --output github-export

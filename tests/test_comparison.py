@@ -16,9 +16,22 @@ def test_paired_blocks_keep_matching_dates_and_all_groups():
     assert result['difference_mae'] == -1
     assert result['interval_95'] == [-1, -1]
     assert result['days'] == 28 and result['groups'] == 2
+    assert result['nonoverlapping_blocks'] == 4
+    assert result['blocks_per_resample'] == 4
+    assert result['unique_bootstrap_differences'] == 1
     assert len(result['daily_differences']) == 28
     assert paired_mae_interval(reference, reference, repeats=1000)['interval_95'] == [0, 0]
     assert result == paired_mae_interval(candidate, reference, repeats=1000)
+
+
+def test_fourteen_days_report_only_two_weekly_blocks():
+    from event_forecast.comparison import paired_mae_interval
+    reference = records().iloc[:28]
+    result = paired_mae_interval(reference, reference)
+    assert result['days'] == 14
+    assert result['nonoverlapping_blocks'] == result['blocks_per_resample'] == 2
+    assert result['unique_bootstrap_differences'] == 1
+    assert result['unique_difference_decimal_places'] == 12
 
 
 @pytest.mark.parametrize('bad', ['missing', 'duplicate', 'truth', 'nan', 'gap', 'unbalanced'])
