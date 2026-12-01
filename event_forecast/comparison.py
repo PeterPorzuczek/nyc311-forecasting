@@ -22,7 +22,10 @@ def paired_mae_interval(candidate, reference, block_days=7, repeats=10000, seed=
     left, right = frames
     if not left.index.equals(right.index) or not np.array_equal(left.y_true, right.y_true):
         raise ValueError('Candidates must have identical observation keys and values')
-    error = (left.y_pred - left.y_true).abs() - (right.y_pred - right.y_true).abs()
+    # Python integer arithmetic avoids unsigned wrap and float precision loss.
+    left_error = (left.y_pred.astype(object) - left.y_true.astype(object)).abs()
+    right_error = (right.y_pred.astype(object) - right.y_true.astype(object)).abs()
+    error = (left_error - right_error).astype(float)
     daily = error.groupby(level='date').mean()
     counts = error.groupby(level='date').size()
     groups = len(error.index.droplevel('date').unique())

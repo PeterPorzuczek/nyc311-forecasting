@@ -7,6 +7,23 @@ def records():
                          for day in pd.date_range('2026-01-01', periods=28) for area in ['a', 'b']])
 
 
+@pytest.mark.parametrize('dtype', ['uint8', 'uint32', 'uint64', 'UInt64', 'int64', 'float64'])
+@pytest.mark.parametrize('candidate_count,reference_count,expected', [(9, 10, 1), (10, 9, -1), (9, 12, -1)])
+def test_paired_errors_do_not_wrap_unsigned_counts(dtype, candidate_count, reference_count, expected):
+    from event_forecast.comparison import paired_mae_interval
+    candidate, reference = records(), records()
+    candidate['y_pred'] = candidate_count
+    reference['y_pred'] = reference_count
+    candidate = candidate.astype({'y_true': dtype, 'y_pred': dtype})
+    reference = reference.astype({'y_true': dtype, 'y_pred': dtype})
+    original_candidate, original_reference = candidate.copy(deep=True), reference.copy(deep=True)
+    result = paired_mae_interval(candidate, reference, repeats=100)
+    assert result['difference_mae'] == expected
+    assert result['interval_95'] == [expected, expected]
+    pd.testing.assert_frame_equal(candidate, original_candidate)
+    pd.testing.assert_frame_equal(reference, original_reference)
+
+
 def test_paired_blocks_keep_matching_dates_and_all_groups():
     from event_forecast.comparison import paired_mae_interval
     reference = records()
@@ -22,6 +39,22 @@ def test_paired_blocks_keep_matching_dates_and_all_groups():
     assert len(result['daily_differences']) == 28
     assert paired_mae_interval(reference, reference, repeats=1000)['interval_95'] == [0, 0]
     assert result == paired_mae_interval(candidate, reference, repeats=1000)
+
+
+@pytest.mark.parametrize('dtype,level', [('int64', 2**53), ('uint64', 2**64 - 2), ('UInt64', 2**64 - 2)])
+@pytest.mark.parametrize('mode,expected', [('under', 1), ('over', 1), ('paired', -1)])
+def test_large_integer_counts_preserve_unit_error_differences(dtype, level, mode, expected):
+    from event_forecast.comparison import paired_mae_interval
+    candidate, reference = records(), records()
+    truth = 0 if mode == 'paired' else level
+    candidate_count = level - 1 if mode == 'under' else level + (mode == 'over')
+    reference_count = level + 1 if mode == 'paired' else truth
+    for frame, prediction in [(candidate, candidate_count), (reference, reference_count)]:
+        frame['y_true'] = pd.Series([truth] * len(frame), dtype=dtype)
+        frame['y_pred'] = pd.Series([prediction] * len(frame), dtype=dtype)
+    result = paired_mae_interval(candidate, reference, repeats=100)
+    assert result['difference_mae'] == expected
+    assert result['interval_95'] == [expected, expected]
 
 
 def test_fourteen_days_report_only_two_weekly_blocks():

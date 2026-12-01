@@ -1,6 +1,10 @@
 # Changes
 
-## Unreleased
+## 1.1.2
+
+* Use Python integer arithmetic for paired bootstrap errors before floating aggregation, avoiding unsigned wrap and loss of unit differences above 2^53.
+* Cover underprediction, negative paired differences and input preservation for NumPy unsigned, pandas nullable unsigned, signed and floating counts.
+* Preserve the v1.1.1 release tag and its Zenodo archive. The fix does not change model fitting, selection or the archived signed/floating forecast comparisons.
 
 * Apply citywide hourly coverage checks to low count and empty NYC source days.
 * Prevent stalled partial publication from becoming a training label or a scored actual.
