@@ -34,6 +34,18 @@ def test_fourteen_days_report_only_two_weekly_blocks():
     assert result['unique_difference_decimal_places'] == 12
 
 
+def test_distinct_bootstrap_counts_reflect_nonconstant_daily_errors():
+    from event_forecast.comparison import paired_mae_interval
+    reference = records().iloc[:28].copy()
+    reference.y_pred = reference.y_true
+    candidate = reference.copy()
+    candidate.loc[candidate.date == '2026-01-01', 'y_pred'] = 24
+    result = paired_mae_interval(candidate, reference)
+    assert result['difference_mae'] == 1
+    assert result['interval_95'] == [0, 2]
+    assert result['unique_bootstrap_differences'] == 3
+
+
 @pytest.mark.parametrize('bad', ['missing', 'duplicate', 'truth', 'nan', 'gap', 'unbalanced'])
 def test_paired_interval_refuses_unmatched_or_incomplete_panels(bad):
     from event_forecast.comparison import paired_mae_interval
