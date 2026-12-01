@@ -137,7 +137,7 @@ class Config:
     maturity_days: int = 2
     maturity_min_reads: int = 2
     maturity_read_separation_hours: float = 12
-    maturity_hour_check_min_count: int = 1000
+    maturity_hour_check_min_count: int = 0
     maturity_min_active_hours: int = 22
     maturity_max_revision_fraction: float = 0.02
     source_completed_lag_days: int = 1
@@ -172,7 +172,7 @@ class Config:
             raise ConfigError("holiday_calendar must be us_federal or none")
         if not isinstance(self.write_batch_size, int) or not 1 <= self.write_batch_size <= 1000:
             raise ConfigError("write_batch_size must be an integer in 1..1000")
-        if self.maturity_hour_check_min_count < 1 or not 1 <= self.maturity_min_active_hours <= 23:
+        if self.maturity_hour_check_min_count < 0 or not 1 <= self.maturity_min_active_hours <= 23:
             raise ConfigError("Invalid maturity hourly coverage policy")
         if not 0 <= self.maturity_max_revision_fraction < 1:
             raise ConfigError("Invalid maturity revision tolerance")

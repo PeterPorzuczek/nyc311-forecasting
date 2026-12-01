@@ -22,7 +22,9 @@ def test_calendar_policy_is_explicit_and_preserves_existing_hash(config):
     from nyc311.preparation.feature_engineer import calendar
     assert calendar("2026-12-25")["federal_holiday"] == 1
     assert calendar("2026-12-25", "none")["federal_holiday"] == 0
-    assert Config().hash == "4fa2eb1bee39869af17e9cc6a877b6e8902080609a642dbf204c78557210fc2d"
+    legacy = Config(maturity_hour_check_min_count=1000)
+    assert legacy.hash == "4fa2eb1bee39869af17e9cc6a877b6e8902080609a642dbf204c78557210fc2d"
+    assert Config().hash != legacy.hash
     assert Config(holiday_calendar="none").hash != Config().hash
     with pytest.raises(ConfigError):
         Config(holiday_calendar="invalid").validate()

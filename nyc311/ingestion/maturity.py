@@ -34,7 +34,8 @@ def assess_maturity(cfg, age, qualified_reads, profile, previous=None):
         if (max(count, previous_count) >= cfg.maturity_hour_check_min_count
                 and revision_fraction > cfg.maturity_max_revision_fraction):
             reasons.append("daily_count_still_changing")
-    return {"policy_version": "observed-day-v2", "status": "provisional" if reasons else "admitted",
+    return {"policy_version": "observed-day-v3", "status": "provisional" if reasons else "admitted",
             "reasons": reasons, "active_hours": len(hours), "latest_hour": max(hours, default=None),
+            "hour_check_min_count": cfg.maturity_hour_check_min_count,
             "observed_count": count, "previous_observed_count": previous_count,
             "revision_fraction": revision_fraction, "source_finality_guaranteed": False}

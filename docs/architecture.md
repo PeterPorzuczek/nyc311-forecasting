@@ -20,10 +20,11 @@ filter violations, error objects and incorrect key types fail the stage.
 429/5xx/transport failures receive bounded retries with backoff and Retry-After support.
 
 A complete read certifies local ingestion completeness. Default maturity requires an
-age of at least two days and two full reads separated by 12 hours. The initial local
-six-month profile explicitly accepts one full read of a day at least two days old.
-This does not guarantee source finality. An admitted empty day produces zeros;
-an incomplete/unfetched day remains missing. An internal gap blocks transformation.
+age of at least two days and two full reads separated by 12 hours. NYC citywide
+profiles must cover at least 22 local hours, including hour 22 or 23, even when
+few or no records were returned. This does not guarantee source finality. Zero
+group counts are allowed only within an admitted source day. An incomplete or
+unfetched day remains missing. An internal gap blocks transformation.
 The maximum admitted data staleness is seven days.
 
 Daily ingestion covers new days, overlap, the change stream, older days least recently

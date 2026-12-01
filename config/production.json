@@ -33,6 +33,7 @@
   "maturity_days": 2,
   "maturity_min_reads": 2,
   "maturity_read_separation_hours": 12,
+  "maturity_hour_check_min_count": 0,
   "source_completed_lag_days": 1,
   "update_mode": "auto",
   "update_overlap_seconds": 3600,

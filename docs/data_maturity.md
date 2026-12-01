@@ -25,15 +25,16 @@ No model was tuned using the November 23 outcome during this repair.
 HTTP completion, source publication completeness and label stability are separate.
 Every created-date checkpoint now retains counts by local hour across all pages.
 The production profile requires two qualified full reads at least 12 hours apart.
-For at least `maturity_hour_check_min_count=1000` requests, at least
+With `maturity_hour_check_min_count=0`, every NYC source day requires at least
 `maturity_min_active_hours=22` hours must be populated, including hour 22 or 23.
 This tolerates the missing spring DST hour. A change greater than
 `maturity_max_revision_fraction=0.02` from the last qualified count postpones
 admission until a subsequent stable read. Rapid retries do not advance that reference.
 They also cannot promote a provisional day immediately after a qualified read saw
 a large revision; admission waits for another properly separated read.
-Sparse and empty days retain the age and separated-read rules; they are not required
-to contain a request in every hour.
+This check applies to the whole city before grouping. Individual borough and category
+counts can still be zero on an admitted day. A sparse source needs its own explicit
+hourly coverage policy. It must not inherit the NYC assumption of continuous activity.
 
 These thresholds are explicit operational assumptions. They do not prove that all
 agencies have published all records. Stable missing source records can evade them.
@@ -81,3 +82,22 @@ normal scheduled run already has new daily IDs; no database migration is needed.
 The November 25 admission-policy change altered the configuration hash, requiring
 new stage IDs and invalidating models trained under the previous admission configuration.
 The November 28 fetch-boundary correction does not change admission settings.
+
+## November 29 stalled publication
+
+The December 1 source audit found 679 records for November 29, ending at 02:06:01,
+and none for November 30. The former 1000 record threshold skipped the hourly check.
+Two stable reads therefore admitted the same partial day and produced a false
+comparison of 10577 forecast requests against 679 observed requests, a difference
+of 9898. Read stability did not establish publication completeness.
+
+The default and production threshold are now zero. Missing hours block admission
+even when the API returns few or no records. Policy metadata records version
+`observed-day-v3` and the configured threshold. Tests replay the failed admission,
+then verify that the new dataset retains 679 provisional observations, clears the
+scored target and leaves the issued forecast unchanged. Empty following days remain
+provisional. A complete stable city day still passes, including a spring DST day.
+
+Apply the changed configuration through a new ingestion and model run. Reevaluate
+existing forecasts from the corrected dataset. Do not edit historical forecasts or
+replace missing source counts with expected counts.

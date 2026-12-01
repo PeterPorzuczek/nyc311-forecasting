@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+* Apply citywide hourly coverage checks to low count and empty NYC source days.
+* Prevent stalled partial publication from becoming a training label or a scored actual.
+* Replay the 679 observed versus 10577 forecast incident in a MongoDB regression test.
+
 ## 1.1.1
 
 * Report the number of temporal blocks and distinct bootstrap differences.

@@ -8,10 +8,62 @@ from nyc311.ingestion.maturity import assess_maturity, extend_profile
 from tests.fixtures import FixtureAPI
 from tests.test_api import row
 from nyc311.preparation.dataset_builder import DatasetBuilder
+from nyc311.core.common import load_config, ROOT
 
 
 def profile(count, hours=24):
     return {"count": count, "hours": {str(h): 1 for h in range(hours)}}
+
+
+@pytest.mark.parametrize("count,hours", [(679, 3), (0, 0), (999, 21)])
+def test_nyc_production_never_certifies_stalled_source_as_a_complete_day(count, hours):
+    cfg = load_config(ROOT / "config" / "production.json")
+    partial = profile(count, hours)
+    quality = assess_maturity(cfg, 30, 20, partial, partial)
+    assert quality["status"] == "provisional"
+    assert "source_day_has_missing_hours" in quality["reasons"]
+
+
+def test_nyc_production_accepts_complete_stable_day_and_dst():
+    cfg = load_config(ROOT / "config" / "production.json")
+    full = profile(9102)
+    assert assess_maturity(cfg, 3, 2, full, full)["status"] == "admitted"
+    del full["hours"]["2"]
+    assert assess_maturity(cfg, 3, 2, full, full)["status"] == "admitted"
+
+
+@pytest.mark.integration
+def test_stalled_source_repair_revokes_score_and_preserves_partial_counts(mongo, config):
+    from nyc311.frontend.app import get_results
+    from nyc311.modeling.evaluation import evaluate
+
+    config.page_size = 1000
+    seed = [row(f"seed-{h}", f"2026-11-01T{h:02}:00:00") for h in range(24)]
+    partial = [row(f"partial-{i}", f"2026-11-02T{i % 3:02}:00:00") for i in range(679)]
+    api = FixtureAPI(seed + partial, config.page_size)
+    forecast = {"_id": "forecast", "forecast_run_id": "forecast-run", "target_date": "2026-11-02",
+                "borough": "QUEENS", "complaint_type_group": "Noise - Residential", "y_pred": 10577}
+    mongo.db.prediction_results.insert_one({"_id": "forecast-run", "run_id": "forecast-run",
+                                          "status": "completed", "issued_at": utcnow()})
+    mongo.db.forecasts.insert_one(forecast.copy())
+    for run_id, threshold in [("legacy-policy", 1000), ("fixed-policy", 0)]:
+        config.maturity_hour_check_min_count = threshold
+        ingestion = Ingestor(mongo, config, api).run(run_id, run_id, "backfill",
+                                                   "2026-11-01", "2026-11-03", purpose="backtest")
+        dataset = DatasetBuilder(mongo, config).build(ingestion, run_id)
+        result = evaluate(mongo, "forecast-run", dataset["dataset_id"])
+        if threshold:
+            assert result["metrics"]["bias"] == 9898
+        else:
+            assert dataset["data_through_date"] == "2026-11-01"
+            assert result["metrics"]["n"] == 0
+            display = get_results(mongo.db, run_id="forecast-run")[0]
+            assert display["observed_total"] == 679
+            assert display["actual_status"] == "provisional"
+            assert display["forecasts"][0]["y_true"] is None
+            assert mongo.db.dataset_coverage.find_one({"date": "2026-11-03"})["data_maturity_status"] == "immature"
+    assert mongo.db.forecasts.find_one({"_id": "forecast"}) == forecast
+    assert mongo.db.forecast_evaluations.count_documents({}) == 2
 
 
 def test_age_and_complete_http_read_do_not_certify_partial_day(config):
