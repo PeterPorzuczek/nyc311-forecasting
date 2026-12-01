@@ -1,8 +1,8 @@
 # Comparing seasonal and level forecasts
 
-The original v1.0.0 study tested two weekday baselines and CatBoost. A reviewer
-then proposed a mean of the last 28 available calendar days. That suggestion
-followed inspection of the original holdout. The extended comparison is therefore
+The original v1.0.0 study tested two weekday baselines and CatBoost. Subsequent
+pre-submission feedback suggested a mean of the last 28 available calendar days.
+That suggestion followed inspection of the original holdout. The extended comparison is therefore
 exploratory. Its later period must not be presented as an untouched independent
 test. The original source release and reports remain available.
 
