@@ -62,14 +62,17 @@ def test_outlook_http_preserves_existing_contract_and_explicit_asset_allowlist(m
                            ('/outlook.mjs', 'text/javascript'), ('/map-model.mjs', 'text/javascript'),
                            ('/forecast-map.mjs', 'text/javascript'), ('/boroughs.mjs', 'text/javascript'),
                            ('/map.css', 'text/css'), ('/calendar.mjs', 'text/javascript'), ('/routes.mjs', 'text/javascript'),
-                           ('/model-details.mjs', 'text/javascript'), ('/category-icons.mjs', 'text/javascript')]:
+                           ('/model-details.mjs', 'text/javascript'), ('/category-icons.mjs', 'text/javascript'),
+                           ('/observation-status.mjs', 'text/javascript')]:
             with urlopen(base + path) as response:
                 assert response.status == 200
                 assert mime in response.headers['Content-Type']
                 assert response.headers['Cache-Control'] == 'no-store'
                 assert response.read()
         with urlopen(base + '/api/forecast-calendar') as response:
-            assert json.load(response)['runs'][0]['run_id'] == 'visible'
+            calendar = json.load(response)
+            assert calendar['runs'][0]['run_id'] == 'visible'
+            assert datetime.fromisoformat(calendar['observation_schedule']['next_cycle_at']) > now
         with urlopen(base + '/api/prediction-results?run_id=visible') as response:
             assert json.load(response)[0]['run_id'] == 'visible'
         with urlopen(base + '/health') as response:

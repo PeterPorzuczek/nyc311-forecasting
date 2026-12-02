@@ -6,6 +6,7 @@ import { mountCalendar } from './calendar.mjs';
 import { parseRoute, routePath } from './routes.mjs';
 import { modelDetails } from './model-details.mjs';
 import { categoryLabel } from './category-icons.mjs';
+import { observationStatus } from './observation-status.mjs';
 
 const root = document.getElementById('forecast-app');
 const $ = selector => root.querySelector(selector);
@@ -158,6 +159,30 @@ function renderTable(table, headings, rows, numeric = [1, 2]) {
   }));
 }
 
+function renderObservationNotice(container, observation) {
+  container.hidden = !observation;
+  container.replaceChildren();
+  if (!observation) return;
+  const reasons = make('ul');
+  reasons.append(...observation.reasons.map(text => make('li', text)));
+  container.append(make('h3', 'Provisional: why these counts are waiting'), reasons,
+    make('p', observation.lastChecked ? `Saved source check: ${observation.lastChecked}.` : 'Saved source check time is unavailable.'),
+    make('p', observation.nextCheck ? `Next scheduled recheck cycle: ${observation.nextCheck}.` : 'The next scheduled recheck time is unavailable.', 'outlook-observation-next'));
+  if (observation.pendingCycle) container.append(make('p', `The scheduled cycle starting ${observation.previousCheck} is not reflected in these saved observations yet. Its results may appear before the next cycle.`));
+  container.append(make('p', 'Checks follow source collection, so results appear later than the cycle start. Counts enter forecast accuracy only after all admission checks pass.'));
+}
+
+function observationCell(rows, noticeId) {
+  const observation = observationStatus(rows, calendar.observation_schedule);
+  if (!observation) return 'Provisional: check details unavailable';
+  const cell = make('div', null, 'outlook-observation-cell');
+  cell.append(make('strong', 'Provisional'), make('span', observation.shortReason));
+  const link = make('a', 'Why and next check');
+  link.href = `#${noticeId}`;
+  cell.append(link);
+  return cell;
+}
+
 function render(run, comparisons = [], comparisonState = 'ready') {
   const future = state.mode === 'tomorrow';
   const previous = future && run.target_date !== calendar.tomorrow;
@@ -170,6 +195,8 @@ function render(run, comparisons = [], comparisonState = 'ready') {
     ? `This range uses the 80th percentile of absolute errors from ${band.days} reconstructed holdout days (${band.from} to ${band.through}), aggregated for this selection. Test horizon: ${band.horizon} days from available data; this forecast: ${run.effective_horizon_days} days. It describes historical errors, not a guaranteed 80% probability for this date. Longer data delays, holidays and changes in demand can fall outside it.`
     : 'This is an estimate, not an exact future count. A range is shown only when at least 20 complete holdout days are saved for this model and selection. A percentage error alone cannot supply that range.';
   const groups = filterRows(scopeRows({ forecasts: completeRows(run) }, state.borough));
+  const observedRows = filterRows(scopeRows(run, state.borough));
+  const observation = observationStatus(observedRows, calendar.observation_schedule);
   const totals = aggregateRows(groups);
   totals.forecast = measure(run, state.borough, state.category);
   const reference = comparisons[0];
@@ -208,12 +235,14 @@ function render(run, comparisons = [], comparisonState = 'ready') {
         : diff ? `${deltaLabel(diff)} · ${diff.delta >= 0 ? '+' : ''}${number(diff.delta)} requests versus checked observations${comparisonState === 'partial' ? ' · Some historical dates unavailable.' : ''}`
           : 'Comparable checked observations are not available.'
     : totals.status === 'admitted' ? 'Source observations passed admission checks.'
-      : totals.status === 'provisional' ? 'Provisional source counts · still being updated.' : 'Source observations are not available yet.';
+      : totals.status === 'provisional' ? `Provisional: ${observation?.shortReason || 'check details unavailable'}.` : 'Source observations are not available yet.';
   $('.outlook-status').dataset.status = totals.status;
   $('.outlook-status').textContent = future ? 'Historical comparison uses checked actual counts from a matching weekday.'
     : totals.status === 'admitted' ? 'Forecast and observed counts below refer to the same day.'
-      : totals.status === 'provisional' ? 'Provisional observations. These counts may still increase.'
+      : totals.status === 'provisional' ? 'Provisional observations. See the saved checks and next scheduled cycle below.'
         : 'Forecast available. Observed counts will appear when source data arrives.';
+  renderObservationNotice($('#outlook-observation-info'), future ? null : observation);
+  renderObservationNotice($('#outlook-full-observation-info'), observationStatus(run.forecasts, calendar.observation_schedule));
   forecastMap.update({ run, borough: state.borough, category: state.category, mode: previous ? 'previous' : state.mode,
     heading, rangeText, rangeNote,
     dateContext: `Latest published result. Tomorrow’s forecast will appear after the scheduled checks.`,
@@ -234,7 +263,8 @@ function render(run, comparisons = [], comparisonState = 'ready') {
     const previous = referenceRows ? aggregateRows(referenceRows.filter(g => g.complaint_type_group === category.key)) : null;
     return [categoryLabel(category.key), number(category.forecast), number(future ? previous?.observed : category.observed),
       future ? comparisonState === 'loading' ? 'Loading history…' : deltaLabel(difference(category.forecast, previous?.observed))
-        : category.status === 'admitted' ? 'Checked observations' : category.status === 'provisional' ? 'Provisional' : 'Awaiting data'];
+        : category.status === 'admitted' ? 'Checked observations' : category.status === 'provisional'
+          ? observationCell(observedRows.filter(row => row.complaint_type_group === category.key), 'outlook-observation-info') : 'Awaiting data'];
   }));
 
   $('.outlook-context-details').hidden = !future;
@@ -261,7 +291,8 @@ function render(run, comparisons = [], comparisonState = 'ready') {
   $('.outlook-full-note').textContent = `Forecast and observed counts for ${dateLabel(target)} · ${ordered.length} borough/category rows.${ordered.some(row => row.y_pred == null) ? ' Some forecast counts are missing or invalid and are shown as unavailable.' : ''}`;
   renderTable($('.outlook-full-table'), ['Borough', 'Category', 'Forecast requests', 'Observed requests', 'Data status'], ordered.map(group => [
     group.borough, categoryLabel(group.complaint_type_group, group.complaint_type_group), number(group.y_pred), number(group.observed_count),
-    group.label_status === 'admitted' ? 'Admitted for evaluation' : group.label_status === 'provisional' ? 'Provisional' : 'Awaiting data',
+    group.label_status === 'admitted' ? 'Admitted for evaluation' : group.label_status === 'provisional'
+      ? observationCell(run.forecasts.filter(row => row.borough === group.borough && row.complaint_type_group === group.complaint_type_group), 'outlook-full-observation-info') : 'Awaiting data',
   ]), [2, 3]);
   $('.outlook-full-table').setAttribute('aria-label', `Full forecast results for ${target}, all boroughs`);
 

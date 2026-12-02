@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+* Explain provisional observations using saved admission reasons, citywide count revisions and hourly coverage, including multiple pending checks.
+* Show the saved source check time and the next planned 10:00 New York recheck cycle. Distinguish pending results from confirmed job activity or acceptance.
+* Keep missing diagnostic evidence explicit and retain admission rules and scoring unchanged.
+
 ## 1.1.2
 
 * Use Python integer arithmetic for paired bootstrap errors before floating aggregation, avoiding unsigned wrap and loss of unit differences above 2^53.

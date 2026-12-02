@@ -76,6 +76,15 @@
 #forecast-app .category-icon{width:22px;height:22px;flex:none;color:var(--outlook-muted);vertical-align:middle}
 #forecast-app .outlook-status{font-size:13px;color:var(--outlook-muted);margin:14px 0 0}
 #forecast-app .outlook-status[data-status=provisional]{color:var(--outlook-caution)}
+#forecast-app .outlook-observation-notice{margin:14px 0;padding:16px 20px;border:1px solid light-dark(#efc99f,#9a6b37);border-radius:12px;background:light-dark(#fff7eb,#30291f);font-size:13px;overflow-wrap:anywhere;scroll-margin-top:16px}
+#forecast-app .outlook-observation-notice h3{font-size:15px;color:var(--outlook-caution)}
+#forecast-app .outlook-observation-notice ul{padding-left:20px;margin:10px 0}
+#forecast-app .outlook-observation-notice li+li,#forecast-app .outlook-observation-notice p+p{margin-top:7px}
+#forecast-app .outlook-observation-next{font-weight:650}
+#forecast-app .outlook-observation-cell{display:grid;gap:4px;white-space:normal;min-width:0;font-size:12px}
+#forecast-app .outlook-observation-cell strong{color:var(--outlook-caution)}
+#forecast-app .outlook-observation-cell a{color:var(--outlook-brand);text-underline-offset:3px}
+#forecast-app .outlook-observation-cell a:focus-visible{outline:2px solid var(--outlook-brand);outline-offset:3px}
 #forecast-app .outlook-context-details,#forecast-app .outlook-full-results,#forecast-app .outlook-technical{margin-top:14px;border:1px solid var(--outlook-border);border-radius:8px;background:var(--outlook-panel);padding:0 16px}
 #forecast-app .outlook-history-map{margin-top:14px;border:1px solid var(--outlook-border);border-radius:10px;background:var(--outlook-panel);overflow:hidden}
 #forecast-app .outlook-history-map>summary{padding:12px 16px}

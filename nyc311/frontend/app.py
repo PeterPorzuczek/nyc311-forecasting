@@ -65,6 +65,16 @@ def get_calendar(db, now=None, business_timezone="America/New_York"):
             "runs": runs}
 
 
+def get_observation_schedule(now=None, business_timezone="America/New_York"):
+    # The ingest job starts at 10:00 local time (ops/jobs/nyc311.groovy).
+    # These are planned cycle starts, not job status or guaranteed publication times.
+    local_now = (now or datetime.now(timezone.utc)).astimezone(ZoneInfo(business_timezone))
+    today_start = local_now.replace(hour=10, minute=0, second=0, microsecond=0)
+    previous = today_start if local_now >= today_start else today_start - timedelta(days=1)
+    return {"previous_cycle_at": previous.isoformat(),
+            "next_cycle_at": (previous + timedelta(days=1)).isoformat(), "timezone": business_timezone}
+
+
 def make_handler(store):
     assets = {"/": ("index.html", "text/html; charset=utf-8"),
               "/index.html": ("index.html", "text/html; charset=utf-8"),
@@ -79,7 +89,8 @@ def make_handler(store):
               "/routes.mjs": ("routes.mjs", "text/javascript; charset=utf-8"),
               "/model-details.mjs": ("model-details.mjs", "text/javascript; charset=utf-8"),
               "/category-icons.mjs": ("category-icons.mjs", "text/javascript; charset=utf-8"),
-              "/forecast-context.mjs": ("forecast-context.mjs", "text/javascript; charset=utf-8")}
+              "/forecast-context.mjs": ("forecast-context.mjs", "text/javascript; charset=utf-8"),
+              "/observation-status.mjs": ("observation-status.mjs", "text/javascript; charset=utf-8")}
 
     class Handler(BaseHTTPRequestHandler):
         def respond(self, status, body, content_type):
@@ -105,6 +116,7 @@ def make_handler(store):
                     self.respond(200, (Path(__file__).parent / name).read_text(encoding="utf-8"), content_type)
                 elif parsed.path == "/api/forecast-calendar":
                     result = get_calendar(store.db, business_timezone=store.config.business_timezone)
+                    result["observation_schedule"] = get_observation_schedule(business_timezone=store.config.business_timezone)
                     self.respond(200, json.dumps(result, default=str), "application/json")
                 elif parsed.path == "/api/forecast-accuracy":
                     params = parse_qs(parsed.query)
