@@ -75,6 +75,7 @@ def validate_candidate(name, panel, config, evaluation_dates):
             group = [r for r in records if r[field] == label]
             breakdown[field][label] = metrics([r["y_true"] for r in group], [r["y_pred"] for r in group])
     return {"candidate": name, "status": "ok", "metrics": result, "rounding_policy": ROUNDING_POLICY,
+            "target_transform": getattr(model, "target_transform", None),
             "expected_count_metrics": metrics([r["y_true"] for r in records], [r["expected_count"] for r in records]), "breakdown": breakdown,
             "days": len(evaluation_dates), "failures": failures,
             "clipped_predictions": clipped, "duration_seconds": time.monotonic() - started,

@@ -10,6 +10,10 @@ def identifier(value):
     return value if isinstance(value, str) and 0 < len(value) <= 200 else None
 
 
+def target_transform(value):
+    return value if value in ("identity", "weekday_relative_residual") else None
+
+
 def period(folds):
     if not isinstance(folds, list):
         return None
@@ -57,7 +61,7 @@ def get_model_audit(db, run):
     fields = ("selection_run_id", "selection_date", "trained_at", "trained_from", "trained_through", "training_rows",
               "validation_mode", "prediction_statistic", "scope", "refit_days", "folds", "holdout_dates",
               "holdout_result.status", "holdout_result.metrics.mae", "holdout_result.days",
-              "baseline_holdout_result.status", "baseline_holdout_result.metrics.mae", "baseline_holdout_result.days", "error_range")
+              "baseline_holdout_result.status", "baseline_holdout_result.metrics.mae", "baseline_holdout_result.days", "error_range", "target_transform")
     metadata = db.models.find_one({"_id": model_id, "status": "completed"}, {key: 1 for key in fields}) if model_id else None
     metadata_status = "available" if metadata else "not_recorded"
     model_source = identifier(metadata.get("selection_run_id")) if metadata else None
@@ -69,14 +73,16 @@ def get_model_audit(db, run):
         source = identifier(metadata.get("selection_run_id"))
     candidates = []
     if source:
-        projection = {"_id": 0, "candidate": 1, "status": 1, "metrics.mae": 1, "days": 1, "duration_seconds": 1}
+        projection = {"_id": 0, "candidate": 1, "status": 1, "metrics.mae": 1, "days": 1, "duration_seconds": 1, "target_transform": 1}
         for report in db.model_runs.find({"run_id": source}, projection).sort("candidate", 1).limit(8):
             candidates.append({"candidate": identifier(report.get("candidate")), "status": identifier(report.get("status")),
                                "mae": number((report.get("metrics") or {}).get("mae")), "days": number(report.get("days")),
-                               "duration_seconds": number(report.get("duration_seconds"))})
+                               "duration_seconds": number(report.get("duration_seconds")),
+                               "target_transform": target_transform(report.get("target_transform"))})
     public_model = None
     if metadata:
         public_model = {key: metadata[key] for key in fields[:10] if key in metadata}
+        public_model["target_transform"] = target_transform(metadata.get("target_transform"))
     return {"selection_run_id": source, "reused": source != run.get("run_id") if source and run.get("run_id") else None,
             "metadata_status": metadata_status, "model": public_model, "candidates": candidates,
             "validation": period(metadata.get("folds")) if metadata else None,

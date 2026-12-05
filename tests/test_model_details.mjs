@@ -89,3 +89,24 @@ test('frozen tuning names the designated incumbent and both promotion requiremen
  assert.doesNotMatch(view.rule,/best valid baseline/);
  assert.ok(view.facts.some(([label])=>label==='Development incumbent'));
 });
+
+test('describes the saved relative candidate while preserving a baseline winner',()=>{
+ const relative=structuredClone(run);
+ relative.model_audit.candidates[1].target_transform='weekday_relative_residual';
+ const view=modelDetails(relative);
+ assert.match(view.candidates[1].name,/relative weekday correction/i);
+ assert.equal(view.candidates[1].outcome,'Not selected');
+ assert.equal(view.id,'weekday_mean4');
+ assert.match(view.rule,/2%/);
+});
+
+test('explains relative correction only when recorded for the selected CatBoost',()=>{
+ const selected=structuredClone(run);
+ selected.selection.selected_model='catboost_mae';
+ selected.model_audit.model.target_transform='weekday_relative_residual';
+ const view=modelDetails(selected);
+ assert.match(view.name,/relative weekday correction/i);
+ assert.match(view.description,/relative correction/i);
+ delete selected.model_audit.model.target_transform;
+ assert.doesNotMatch(modelDetails(selected).description,/relative correction/i);
+});

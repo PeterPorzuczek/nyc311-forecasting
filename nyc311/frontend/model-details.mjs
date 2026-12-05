@@ -8,7 +8,9 @@ const algorithms = {
 const finite = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const numeric = value => finite(value) ? new Intl.NumberFormat('en-US', {maximumFractionDigits:2}).format(value) : 'N/A';
 const percent = value => finite(value) ? `${numeric(value * 100)}%` : null;
-const modelName = id => algorithms[id]?.[0] || id || 'Model not recorded';
+const relativeMethod = (id,transform) => id==='catboost_mae' && transform==='weekday_relative_residual';
+const modelName = (id,transform) => relativeMethod(id,transform) ? 'CatBoost · MAE · relative weekday correction'
+ : algorithms[id]?.[0] || id || 'Model not recorded';
 const recordedAt=value=>{
  if (!value) return 'Not recorded';
  const date=new Date(String(value).replace(' ','T'));
@@ -19,7 +21,12 @@ const recordedAt=value=>{
 export function modelDetails(run) {
  const selection=run.selection || {}, audit=run.model_audit || {};
  const id=selection.selected_model || run.selected_model || null;
- const [name,kind,description]=algorithms[id] || [modelName(id),'Algorithm details unavailable',''];
+ const [,kind,standardDescription]=algorithms[id] || [modelName(id),'Algorithm details unavailable',''];
+ const transform=audit.model?.target_transform;
+ const name=modelName(id,transform);
+ const description=relativeMethod(id,transform)
+  ? 'Learns a relative correction to the four-week weekday average. Training weights preserve absolute-count error; targets the conditional median.'
+  : standardDescription;
  const threshold=percent(selection.minimal_gain);
  const reasonCode=selection.selection_reason || run.selection_reason;
  const shortHistory=reasonCode==='insufficient_history_for_full_validation';
@@ -43,7 +50,7 @@ export function modelDetails(run) {
   const rank=id=>order.includes(id) ? order.indexOf(id) : order.length;
   return rank(a.candidate)-rank(b.candidate) || String(a.candidate).localeCompare(String(b.candidate));
  }).map(candidate=>({
-  id:candidate.candidate, name:modelName(candidate.candidate), score:candidate.status==='ok' ? numeric(candidate.mae) : 'N/A',
+  id:candidate.candidate, name:modelName(candidate.candidate,candidate.target_transform), score:candidate.status==='ok' ? numeric(candidate.mae) : 'N/A',
   outcome:candidate.status==='failed' ? 'Validation failed' : candidate.status==='not_evaluated'
    ? candidate.candidate===id ? 'Selected · validation skipped' : 'Not evaluated'
    : candidate.status==='ok' ? !id ? 'Evaluated · selection unknown' : candidate.candidate===id ? 'Selected' : 'Not selected' : 'Status not recorded',

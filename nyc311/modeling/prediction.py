@@ -17,7 +17,7 @@ from nyc311.modeling.budget import bounded, fit_model
 from nyc311.modeling.artifacts import load_trusted_model
 from nyc311.modeling.selection import ModelSelector
 from nyc311.modeling.output import ROUNDING_POLICY, integer_counts
-from nyc311.modeling.validation import candidate_names, date_folds, validate_candidate
+from nyc311.modeling.validation import candidate_names, date_folds, make_model, validate_candidate
 from nyc311.core.common import (ConfigError, ModelingError, QualityError, artifact_dir, day,
                              digest, ensure_future, git_commit, horizons, log, utcnow, write_json)
 from nyc311.core.manifests import export_manifest, save_manifest, stage_manifest
@@ -192,7 +192,8 @@ class Predictor:
                 try:
                     report = bounded(validate_candidate, (name, panel, cfg, evaluation_dates), cfg)
                 except ModelingError as exc:
-                    report = {"candidate": name, "status": "failed", "error": str(exc)}
+                    report = {"candidate": name, "status": "failed", "error": str(exc),
+                              "target_transform": getattr(make_model(name, cfg), "target_transform", None)}
                 records = report.pop("records", [])
                 report_id = digest([run_id, name])
 
@@ -238,6 +239,7 @@ class Predictor:
                     "refit_days": cfg.refit_days, "seed": cfg.seed, "git_commit": git_commit(), "ingestion_git_commit": context["git_commit"],
                     "rounding_policy": ROUNDING_POLICY, "training_rows": getattr(model, "training_rows", None),
                     "prediction_statistic": "conditional_median" if winner == "catboost_mae" else "conditional_mean",
+                    "target_transform": getattr(model, "target_transform", None),
                     "feature_importance": getattr(model, "feature_importance", {}),
                     "scope": "one_shared_model_for_all_groups"}
         metadata["composition"] = {"scope": "global_panel", "component": winner, "groups": len(cfg.groups)}

@@ -127,7 +127,15 @@ def test_update_stream_budget_and_older_closed(mongo, config):
 
 @pytest.mark.integration
 @pytest.mark.smoke
-def test_full_native_cli_smoke(mongo, config, tmp_path):
+@pytest.mark.parametrize('relative', [False, True])
+def test_full_native_cli_smoke(mongo, config, tmp_path, relative):
+    if relative:
+        config.catboost_loss = 'MAE'
+        config.catboost_offset = True
+        config.catboost_feature_set = 'seasonal'
+        config.feature_schema_version = 'nyc311-features-v3'
+        config.catboost_relative_residual = True
+        config.validate()
     origin = utcnow().astimezone(ZoneInfo(config.business_timezone)).date()
     end = origin - timedelta(days=1)
     start = end - timedelta(days=34)
@@ -160,6 +168,13 @@ def test_full_native_cli_smoke(mongo, config, tmp_path):
         assert all(f["effective_horizon_days"] == 3 for f in forecasts)
         assert all(isinstance(f["y_pred"], int) and f["y_pred"] >= 0 for f in forecasts)
         assert mongo.db.model_runs.count_documents({"run_id": "smoke"}) == 3
+        if relative:
+            candidate = mongo.db.model_runs.find_one({'run_id': 'smoke', 'candidate': 'catboost_mae'})
+            assert candidate['status'] == 'ok'
+            assert candidate['target_transform'] == 'weekday_relative_residual'
+            from nyc311.frontend.app import get_results
+            audit = get_results(mongo.db, 'smoke')[0]['model_audit']
+            assert next(row for row in audit['candidates'] if row['candidate'] == 'catboost_mae')['target_transform'] == 'weekday_relative_residual'
         assert mongo.db.diagnostics.count_documents({"run_id": "smoke"}) == len(config.groups)
         snapshot_id = json.loads(manifests[0].read_text())["snapshot_id"]
         verification = tmp_path / "verification.json"
@@ -183,6 +198,9 @@ def test_full_native_cli_smoke(mongo, config, tmp_path):
         assert mongo.db.forecasts.count_documents({}) == len(forecasts)
         model = mongo.db.models.find_one({"status": "completed"})
         assert Path(model["artifact"]["path"]).is_file()
+        if relative:
+            expected_transform = 'weekday_relative_residual' if model['selection']['selected_model'] == 'catboost_mae' else None
+            assert model['target_transform'] == expected_transform
         assert (Path(os.environ["RUN_ARTIFACT_DIR"]) / "smoke" / "prediction_manifest.json").is_file()
         result = subprocess.run([sys.executable, "main.py", "evaluate", "--forecast-run-id", "smoke", "--config", str(settings)],
                                 cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)

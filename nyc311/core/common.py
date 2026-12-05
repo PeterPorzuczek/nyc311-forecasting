@@ -160,6 +160,7 @@ class Config:
     catboost_loss: str = "Poisson"
     catboost_feature_set: str = "legacy"
     catboost_offset: bool = False
+    catboost_relative_residual: bool = False
     min_feature_history_days: int = 28
     min_baseline_gain: float = 0.02
     max_staleness_days: int = 7
@@ -193,6 +194,13 @@ class Config:
             raise ConfigError("Invalid count-model objective or feature set")
         if not isinstance(self.catboost_offset, bool):
             raise ConfigError("catboost_offset must be boolean")
+        if not isinstance(self.catboost_relative_residual, bool):
+            raise ConfigError("catboost_relative_residual must be boolean")
+        if self.catboost_relative_residual and (
+                self.catboost_loss != "MAE" or not self.catboost_offset
+                or self.catboost_feature_set != "seasonal"
+                or self.feature_schema_version not in ("nyc311-features-v3", "event-count-features-v3")):
+            raise ConfigError("catboost_relative_residual requires MAE, weekday offset and seasonal v3 features")
         if self.max_training_days < self.min_train_days + self.folds * self.fold_days + self.holdout_days + self.maturity_days:
             raise ConfigError("Training window too small for validation contract")
         if not 0 <= self.min_baseline_gain < 1:
@@ -204,7 +212,8 @@ class Config:
         data = asdict(self)
 
         for key, default in (("catboost_loss", "Poisson"), ("catboost_feature_set", "legacy"),
-                             ("catboost_offset", False), ("holiday_calendar", "us_federal")):
+                             ("catboost_offset", False), ("catboost_relative_residual", False),
+                             ("holiday_calendar", "us_federal")):
             if data[key] == default:
                 del data[key]
         return digest(data)

@@ -86,3 +86,19 @@ def test_validation_summary_does_not_silently_truncate_saved_folds():
     dates = [(date(2025, 1, 1) + timedelta(days=i)).isoformat() for i in range(400)]
     assert period([dates]) == {"fold_count": 1, "days": 400, "from": dates[0], "through": dates[-1]}
     assert period([[d] for d in dates])["days"] == 400
+
+
+@pytest.mark.integration
+def test_audit_exposes_saved_relative_method_and_filters_unknown_transform(mongo):
+    seed(mongo)
+    mongo.db.models.update_one({'_id': 'model-original'}, {'$set': {'target_transform': 'weekday_relative_residual'}})
+    mongo.db.model_runs.update_one({'run_id': 'selection-old', 'candidate': 'catboost_mae'},
+                                   {'$set': {'target_transform': 'weekday_relative_residual'}})
+    audit = get_results(mongo.db, 'forecast-new')[0]['model_audit']
+    assert audit['model'].get('target_transform') == 'weekday_relative_residual'
+    candidate = next(row for row in audit['candidates'] if row['candidate'] == 'catboost_mae')
+    assert candidate.get('target_transform') == 'weekday_relative_residual'
+    mongo.db.models.update_one({'_id': 'model-original'}, {'$set': {'target_transform': 'NOT_PUBLIC'}})
+    mongo.db.model_runs.update_one({'run_id': 'selection-old', 'candidate': 'catboost_mae'},
+                                   {'$set': {'target_transform': 'NOT_PUBLIC'}})
+    assert 'NOT_PUBLIC' not in json.dumps(get_results(mongo.db, 'forecast-new')[0]['model_audit'])
