@@ -19,7 +19,7 @@
     "STATEN ISLAND"
   ],
   "unknown_policy": "include",
-  "category_mapping_version": "nyc311-groups-v2-heat",
+  "category_mapping_version": "nyc311-groups-v3-heat-aliases",
   "page_size": 20000,
   "write_batch_size": 250,
   "lookback_days": 7,

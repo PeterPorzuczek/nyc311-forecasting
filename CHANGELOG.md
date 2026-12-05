@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Recognize NYC's `Heat/Hot Water` source label alongside `HEAT/HOT WATER`, using the versioned `nyc311-groups-v3-heat-aliases` mapping in ingestion and newly built snapshots. Previously these requests were assigned to Other.
+* Invalidate model reuse through the new production configuration hash. Preserve original source payloads, old snapshots and published predictions; corrected observations require a new dataset and evaluation version.
 * Explain provisional observations using saved admission reasons, citywide count revisions and hourly coverage, including multiple pending checks.
 * Show the saved source check time and the next planned 10:00 New York recheck cycle. Distinguish pending results from confirmed job activity or acceptance.
 * Keep missing diagnostic evidence explicit and retain admission rules and scoring unchanged.

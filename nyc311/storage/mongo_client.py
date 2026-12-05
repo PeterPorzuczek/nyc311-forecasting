@@ -11,6 +11,7 @@ from pymongo.errors import BulkWriteError, DuplicateKeyError
 from pymongo.write_concern import WriteConcern
 
 from nyc311.core.common import Config, ConfigError, LeaseLost, ModelingError, SCHEMA, digest, instant, local_created_date, utcnow
+from nyc311.core.category_mapping import complaint_group
 
 
 class MongoDBHandler:
@@ -103,8 +104,7 @@ class MongoDBHandler:
         changed = old is None or old["payload_hash"] != phash
         area = str(payload.get("borough", "UNKNOWN")).upper()
         area = area if area in self.config.boroughs else "UNKNOWN"
-        category = payload.get("complaint_type", "OTHER")
-        category = category if category in self.config.categories else "OTHER"
+        category = complaint_group(payload.get("complaint_type", "OTHER"), self.config)
         revision = (old["revision"] if old else 0) + int(changed)
         document = {"_id": key, "unique_key": key, "source": self.config.source,
                     "source_payload": payload, "payload_hash": phash, "first_seen_at": old["first_seen_at"] if old else observed,

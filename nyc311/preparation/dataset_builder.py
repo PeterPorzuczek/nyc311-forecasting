@@ -8,6 +8,7 @@ from pymongo import InsertOne
 from nyc311.core.common import (QualityError, SCHEMA, artifact_dir, dates, day, digest,
                              utcnow, write_json)
 from nyc311.core.manifests import export_manifest, save_manifest, stage_manifest
+from nyc311.core.category_mapping import complaint_group
 
 
 class DatasetBuilder:
@@ -50,8 +51,7 @@ class DatasetBuilder:
             payload = row.pop("source_payload", {})
             area = str(payload.get("borough", "UNKNOWN")).upper()
             row["borough"] = area if area in self.cfg.boroughs else "UNKNOWN"
-            cat = payload.get("complaint_type", "OTHER")
-            row["complaint_type_group"] = cat if cat in self.cfg.categories else "OTHER"
+            row["complaint_type_group"] = complaint_group(payload.get("complaint_type", "OTHER"), self.cfg)
             row["_id"] = digest([snapshot_id, row["unique_key"]])
             row["snapshot_id"] = snapshot_id
             operations.append(InsertOne(row))
