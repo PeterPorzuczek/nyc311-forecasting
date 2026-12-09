@@ -126,6 +126,7 @@ async function loadRun(runId, signal) {
 function renderControls() {
   root.querySelectorAll('[data-mode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === state.mode)));
   $('.outlook-borough').value = state.borough;
+  $('.outlook-toolbar').hidden = state.mode !== 'history';
   $('.outlook-date-nav').hidden = state.mode !== 'history';
   const dates = calendar ? historicalDates(calendar) : [];
   datePicker.update({ dates, selectedDate: state.date, tomorrow: calendar?.tomorrow });

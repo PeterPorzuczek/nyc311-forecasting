@@ -3,12 +3,31 @@
 <title>NYC Tomorrow: Next Day Requests</title><meta name="description" content="NYC Tomorrow forecasts the next day's NYC 311 service requests by borough and category."><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/map.css"><script type="module" src="/app.js"></script></head>
 <body><main><div id="forecast-app" aria-label="NYC Tomorrow: next day request forecasts">
 
-<header class="outlook-header"><div class="outlook-brand">NYC Tomorrow</div><p class="outlook-tagline">Next Day Requests</p></header>
-<div class="outlook-toolbar">
+<header class="outlook-header">
+  <a class="outlook-brand" href="/tomorrow" aria-label="NYC Tomorrow home">
+    <svg xmlns="http://www.w3.org/2000/svg" width="1100" height="200" viewBox="0 0 1100 200" fill="none" role="img" aria-labelledby="nyc-tomorrow-title">
+      <title id="nyc-tomorrow-title">NYC Tomorrow: Next Day Requests</title>
+      <g transform="translate(20 20)" fill="#152C43" class="outlook-logo-ink">
+        <path d="M0 50 50 28V120H0Z"/>
+        <path d="M56 0H99V120H56Z"/>
+        <path d="M105 64H148V120H105Z"/>
+        <path d="M154 20 204 40V120H154Z"/>
+        <path d="M210 64H253V120H210Z"/>
+        <path d="M0 120H264V101L294 128 264 155V136H0Z" fill="#13A89A" class="outlook-logo-arrow"/>
+      </g>
+      <g font-family="Inter, Arial, Helvetica, sans-serif">
+        <text x="340" y="103" fill="#152C43" class="outlook-logo-ink" font-size="88" font-weight="600" letter-spacing="-2"><tspan font-weight="800">NYC</tspan> Tomorrow</text>
+        <text x="342" y="155" fill="#536879" class="outlook-logo-muted" font-size="42" font-weight="400">Next Day Requests</text>
+      </g>
+    </svg>
+  </a>
   <nav class="outlook-modes" aria-label="Forecast view"><button type="button" data-mode="tomorrow" aria-pressed="true">Tomorrow</button><button type="button" data-mode="history" aria-pressed="false">History</button></nav>
+  <a class="outlook-header-author" href="https://porzuczek.pl/" target="_blank" rel="noopener noreferrer" aria-label="Piotr Porzuczek at porzuczek.pl (opens in a new tab)"><span>by Piotr Porzuczek</span><strong>porzuczek.pl <span aria-hidden="true">↗</span></strong></a>
+</header>
+<div class="outlook-toolbar" hidden>
   <label class="outlook-location">Location<select class="outlook-borough" aria-label="Location"><option value="">All New York City</option><option value="BRONX">Bronx</option><option value="BROOKLYN">Brooklyn</option><option value="MANHATTAN">Manhattan</option><option value="QUEENS">Queens</option><option value="STATEN ISLAND">Staten Island</option><option value="UNKNOWN">Unknown borough</option></select></label>
+  <div class="outlook-date-nav" hidden><button type="button" class="outlook-prev" aria-label="Previous forecast date">←</button><div class="outlook-calendar-picker"></div><button type="button" class="outlook-next" aria-label="Next forecast date">→</button></div>
 </div>
-<div class="outlook-date-nav" hidden><button type="button" class="outlook-prev" aria-label="Previous forecast date">←</button><div class="outlook-calendar-picker"></div><button type="button" class="outlook-next" aria-label="Next forecast date">→</button></div>
 <p class="outlook-announcement outlook-sr-only" role="status"></p>
 <p class="outlook-load-status" role="status">Loading forecasts…</p><button type="button" class="outlook-retry" hidden>Try again</button>
 <section class="outlook-publication" aria-labelledby="outlook-next-date" hidden>
