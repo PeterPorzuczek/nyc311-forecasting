@@ -80,6 +80,27 @@ def test_truncated_response_exhaustion_is_not_empty_day(config):
     assert sleep.call_count == config.retry_attempts - 1
 
 
+@pytest.mark.parametrize('failure', [response({}, 503), requests.Timeout(), requests.exceptions.ChunkedEncodingError()])
+def test_exhausted_transient_failure_has_restartable_exit_status(config, failure):
+    session = Mock()
+    if isinstance(failure, Exception):
+        session.get.side_effect = failure
+    else:
+        session.get.return_value = failure
+    with pytest.raises(APIError) as caught:
+        NYC311Scraper(config, session, Mock()).request({})
+    assert caught.value.code == 75
+
+
+@pytest.mark.parametrize('status', [400, 403, 429])
+def test_nonrestartable_http_failure_does_not_request_process_retry(config, status):
+    session = Mock()
+    session.get.return_value = response({}, status, {'Retry-After': '3600'})
+    with pytest.raises(APIError) as caught:
+        NYC311Scraper(config, session, Mock()).request({})
+    assert caught.value.code == 3
+
+
 def test_loop_and_out_of_range_rejected(config):
     session = Mock()
     api = NYC311Scraper(config, session)

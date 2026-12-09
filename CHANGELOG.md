@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Report exhausted temporary Socrata transport and server failures with exit status 75 and a structured failure record. Operations can resume the same ingestion run after a bounded pause without discarding page checkpoints.
+* Keep permanent HTTP errors, rate limits exceeding the configured wait budget and invalid responses nonrestartable. Data admission, model selection and previously published forecasts remain unchanged.
 * Enable the tested relative-residual CatBoost MAE candidate in NYC production. Normalize count features and residual targets by the available four-week weekday level with a floor of 20; retain absolute-count MAE through scale weights and restore count units at prediction time.
 * Preserve the 2% baseline improvement gate, temporal validation and disabled-mode configuration hashes. New configuration identity forces a compatible training run while old serialized models and publications retain their behavior.
 * Record and display the candidate's target transformation in Model & publication details, including runs where the statistical baseline wins. See `docs/catboost_relative_residual.md` for retrospective results and limitations.

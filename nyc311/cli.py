@@ -42,6 +42,9 @@ def refresh(argv):
         log("refresh_completed", run_id, attempt, args.stage, result=result)
         return 0
     except PipelineError as exc:
+        write_json(args.output, {"status": "failed", "stage": args.stage, "run_id": run_id,
+                                 "attempt_id": attempt, "retryable": exc.code == 75,
+                                 "error": type(exc).__name__, "message": str(exc)})
         log("refresh_failed", run_id, attempt, args.stage, "ERROR", error=type(exc).__name__, message=str(exc))
         return exc.code
 

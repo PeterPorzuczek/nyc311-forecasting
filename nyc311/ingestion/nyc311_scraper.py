@@ -17,6 +17,10 @@ class APIError(PipelineError):
         self.status = status
 
 
+class RetryableAPIError(APIError):
+    code = 75
+
+
 def quote(value):
     return "'" + str(value).replace("'", "''") + "'"
 
@@ -54,7 +58,9 @@ class NYC311Scraper:
             except (requests.Timeout, requests.ConnectionError, requests.HTTPError,
                     requests.exceptions.ChunkedEncodingError) as exc:
                 if attempt + 1 == self.config.retry_attempts:
-                    raise APIError("Socrata transport/retry budget exhausted (HTTP " + str(getattr(response, "status_code", None)) + ")", getattr(response, "status_code", None)) from exc
+                    status = getattr(response, "status_code", None)
+                    error = RetryableAPIError if status is None or 500 <= status <= 599 else APIError
+                    raise error(f"Socrata transport/retry budget exhausted (HTTP {status})", status) from exc
                 delay = min(self.config.retry_base_seconds * 2 ** attempt + random.random(), self.config.retry_max_seconds)
                 retry_after = response.headers.get("Retry-After") if response is not None else None
                 if retry_after:
