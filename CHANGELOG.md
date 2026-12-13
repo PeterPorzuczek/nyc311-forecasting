@@ -1,6 +1,12 @@
 # Changes
 
-## Unreleased
+## 1.2.0
+
+This release records the production improvements deployed during December 2026.
+It preserves previous releases and the archived experiments. The full narrative,
+operating boundaries and library decision are in `docs/RELEASE_1_2.md`.
+
+* Add the supplied NYC Tomorrow SVG identity, an author link and a compact responsive header with keyboard focus and light and dark themes. Keep the location filter beside the map and combine the history controls without changing stored forecasts.
 
 * Report exhausted temporary Socrata transport and server failures with exit status 75 and a structured failure record. Operations can resume the same ingestion run after a bounded pause without discarding page checkpoints.
 * Keep permanent HTTP errors, rate limits exceeding the configured wait budget and invalid responses nonrestartable. Data admission, model selection and previously published forecasts remain unchanged.

@@ -2,6 +2,12 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24727094.svg)](https://doi.org/10.5281/zenodo.24727094)
 
+The DOI above identifies the retained v1.1.2 archive. The current release is
+[v1.2.0](https://github.com/PeterPorzuczek/nyc311-forecasting/releases/tag/v1.2.0).
+[What changed and how the workflow supports MLOps](docs/RELEASE_1_2.md)
+explains the production corrections, their verification and the boundary with
+the separate Python library.
+
 [Versioned releases](https://github.com/PeterPorzuczek/nyc311-forecasting/releases)
 provide source archives and verification evidence. The MIT licensed application
 includes the neutral event_forecast preparation API and an offline experiment
@@ -27,7 +33,8 @@ scheduled production chain.
 The pipeline compares one shared **CatBoostRegressor** across boroughs and complaint
 categories with two simple baselines: the last available matching weekday and the
 mean of the last four matching weekdays. The original profile uses Poisson loss;
-the tuned production candidate uses MAE with an offset. Chronological validation
+the tuned production candidate uses MAE with a relative residual correction
+around the four week weekday mean. Chronological validation
 selects the model. No separate regression model is fitted for each series.
 
 The real run on November 22, 2026 completed with **2,021,898 requests across 184 days**
