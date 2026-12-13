@@ -1,8 +1,8 @@
 # Daily event forecasting and NYC311 reference application
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24727094.svg)](https://doi.org/10.5281/zenodo.24727094)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25151156.svg)](https://doi.org/10.5281/zenodo.25151156)
 
-The DOI above identifies the retained v1.1.2 archive. The current release is
+The DOI above identifies the v1.2.0 archive. The current release is
 [v1.2.0](https://github.com/PeterPorzuczek/nyc311-forecasting/releases/tag/v1.2.0).
 [What changed and how the workflow supports MLOps](docs/RELEASE_1_2.md)
 explains the production corrections, their verification and the boundary with

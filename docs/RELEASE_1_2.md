@@ -100,6 +100,11 @@ tests are useful evidence of portability, not independent replication.
 
 ## Verification and release identity
 
+The published archive for this release is
+[DOI 10.5281/zenodo.25151156](https://doi.org/10.5281/zenodo.25151156).
+Its 173 files match the tested release source. Citation updates on main do not
+move the release tag or change that archive.
+
 Application CI uses an isolated native MongoDB, Python tests, JavaScript tests,
 lint and the offline example. The release assets identify the exact tested
 commit. Earlier deployment evidence records frontend build 40 and the preceding
