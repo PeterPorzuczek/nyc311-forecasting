@@ -1,4 +1,14 @@
-# Daily event forecasting and NYC311 reference application
+# Daily Event Forecasting
+
+Daily Event Forecasting is an open source framework with an NYC 311 reference
+application. The software consists of this application and its
+[operations companion](https://github.com/PeterPorzuczek/nyc311-forecasting-ops).
+It connects event ingestion, explicit completeness checks, data preparation,
+recorded model selection, forecast publication and later evaluation.
+The NYC source adapter and live viewer are domain specific. The offline event
+interface and GitHub examples provide a starting point for another source.
+The separately derived `event-forecast` library shares code ancestry and is not
+a runtime dependency of this application.
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25151156.svg)](https://doi.org/10.5281/zenodo.25151156)
 
